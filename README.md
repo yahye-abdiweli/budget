@@ -1,6 +1,6 @@
 # Budget
 
-A monthly budget app for the phone and the computer. It installs from the browser, works offline, syncs between devices and imports spreadsheet exports from Emma.
+A monthly budget app for the phone and the computer. It installs from the browser, works offline, syncs between devices and imports payment files from your bank.
 
 There is no build step. The app is `index.html`, plus fonts, icons, a manifest and `sw.js` for offline use.
 

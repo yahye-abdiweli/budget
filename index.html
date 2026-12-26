@@ -236,7 +236,7 @@ const style = {
 /* the plan
    limits { category: pounds }
    bills  [{ name, day, from: first day it can be paid, find: text to look for in the export, since, until: months, cost: [[from month, pounds], ...] }]
-   debts  [{ id, name, what, owed, on: pay on, by: deadline, bill: also in Bills, base: how much of it the pot already allows for, if not all }]
+   debts  [{ id, name, what, owed, on: pay on, by: deadline, bill: also in Bills, find: text to look for, so payments to it stay outside the monthly limit, base: how much of it the pot already allows for, if not all }]
    earn   [{ id, name, amount, on: date, every: "week" or "month", or nothing for once }], added to the forecast
    debtDates [[date, heading], ...], debtSay, debtNote, pot { amount, from, until: last month it has to cover, name, in: [[date, pounds], ...] }
    Also synced: goals { id: { name, target, by: month, saved } }, subs { shop: false when it isn't a subscription }
@@ -361,13 +361,29 @@ function refunds() {
   return out;
 }
 
+// payments that clear a listed debt, up to what was owed, around its dates. They stay outside the monthly limit.
+function debtPays() {
+  const pools = {}, out = new Set(), dues = debts().filter(d => d.find); if (!dues.length) return out;
+  for (const d of dues) {
+    let re; try { re = new RegExp(d.find, "i"); } catch { continue; }
+    const p = pools[d.find] ||= { re, room: 0, each: [], from: "9999", to: "" }, from = d.bill ? d.on : plusDays(d.on, -7), to = plusDays(d.by, 21);
+    p.room += d.owed; p.each.push(d.owed); if (from < p.from) p.from = from; if (to > p.to) p.to = to;
+  }
+  const all = Object.values(pools), first = all.reduce((x, p) => p.from < x ? p.from : x, "9999"), list = allTx().filter(t => t.a > 0 && t.d >= first && !ownRule(t) && groupFor(t) !== "Ignore").sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
+  for (const exact of [true, false]) for (const t of list) { // a payment for exactly one debt's amount goes first
+    const p = !out.has(t.k) && all.find(p => t.d >= p.from && t.d <= p.to && p.re.test(t.w)); if (!p || exact && !p.each.some(x => Math.abs(x - t.a) < .02)) continue;
+    if (t.a <= p.room + (exact ? .02 : 1)) { p.room -= t.a; out.add(t.k); }
+  }
+  return out;
+}
 function monthData(m) {
   const rows = read("tx", {})[m], old = read("months", {})[m];
-  const data = { spent: { Unsorted: 0 }, rows: [], takeaways: [], paid: {}, moneyIn: [], unsorted: {}, ignored: {}, skipped: {}, shops: {}, imported: !!(rows || old), detail: !!rows, typed: false, big: [] };
+  const data = { spent: { Unsorted: 0 }, rows: [], takeaways: [], paid: {}, moneyIn: [], toDebt: [], unsorted: {}, ignored: {}, skipped: {}, shops: {}, imported: !!(rows || old), detail: !!rows, typed: false, big: [] };
   for (const g in limits) data.spent[g] = 0;
   if (rows) {
-    const back = refunds(), net = {};
+    const back = refunds(), net = {}, cleared = debtPays();
     for (const t of rows) {
+      if (cleared.has(t.k)) { data.toDebt.push(t); continue; }
       const g = t.a < 0 ? back[t.k] : groupFor(t);
       for (const b of billsFor(m)) if (b[3].test(t.w)) net[b[0]] = (net[b[0]] || 0) + t.a;
       if (!g) { if (groupFor(t) !== "Ignore") data.moneyIn.push(t); continue; }
@@ -706,9 +722,11 @@ function drawNow(data) {
   $("added").hidden = !typed.length;
   $("added").innerHTML = `<h2>Added by hand</h2>` + typed.map(e => `<button type="button" class="line" data-del="${esc(e.id)}"><span style="color:${style[e.group][0]}">${icon(style[e.group][1])}</span><span class="grow">${e.group}<br><span class="sm mute">${nice(e.date)}, tap to remove</span></span><span class="amt">${money(e.cost)}</span></button>`).join("");
   $("week").hidden = !current; if (!current) return;
-  const monday = plusDays(today(), -((D(today()).getDay() + 6) % 7)), all = [...new Set([monday.slice(0, 7), view])].flatMap(m => monthData(m).takeaways), week = all.filter(t => t.date >= monday && t.date <= today());
-  const pot = Math.max(limits.Takeaways - data.spent.Takeaways, 0), sum = week.reduce((x, t) => x + t.cost, 0);
-  $("week").innerHTML = `<div class="row"><span style="color:${week.length || !pot ? "var(--hot)" : "var(--go)"}">${icon(style.Takeaways[1])}</span><h2>${week.length ? "This week's takeaway is used" : !pot ? "The takeaway pot is empty" : data.known ? "This week's takeaway is free" : "No takeaway data yet"}</h2></div><p class="sm mute">${week.length ? plural(week.length, "takeaway") + " so far, " + money(sum) + ". " : pot ? "Up to " + money(Math.min(10, pot)) + ". " : ""}${money(pot)} left in the pot.</p>` + (data.big.length ? `<p class="sm hot">Over £10 this month: ${data.big.map(esc).join(", ")}</p>` : "");
+  // how long since the last takeaway, counted to the last day there is data for
+  const ate = [...allTx().filter(t => t.a > 0 && groupFor(t) === "Takeaways").map(t => t.d), ...read("manual", []).filter(e => e.group === "Takeaways").map(e => e.date)].filter(d => d <= today()).sort().at(-1);
+  const to = [allTx().reduce((x, t) => t.d > x && t.d <= today() ? t.d : x, ""), ate || ""].sort().at(-1), clear = ate ? gap(ate, to) : 0, had = data.takeaways.length, pot = Math.max(limits.Takeaways - data.spent.Takeaways, 0);
+  const before = [-1, -2].map(i => shift(view, i)).map(m => ({ m: nice(m + "-01", { month: "long" }), d: monthData(m) })).filter(x => x.d.detail).map((x, i) => `${x.m} had ${x.d.takeaways.length}`);
+  $("week").innerHTML = `<div class="row"><span style="color:${ate && clear < 7 ? "var(--hot)" : "var(--go)"}">${icon(style.Takeaways[1])}</span><h2>${!data.known ? "No takeaway data yet" : !ate ? "No takeaways recorded" : clear ? `${plural(clear, "day")} without a takeaway` : `Last takeaway ${ate === today() ? "today" : nice(ate)}`}</h2></div><p class="sm mute">${data.known ? `${had || "None"} this month. ` : ""}${before.length ? before.join(", ") + ". " : ""}${money(pot)} left in the pot.${ate && gap(to, today()) > 1 ? ` Counted to ${nice(to)}.` : ""}</p>`;
 }
 
 const sorter = c => `<select data-rule="${esc(c)}" aria-label="Where ${esc(c)} goes"><option value="">Choose</option>${[...Object.keys(limits), "Ignore"].map(g => `<option ${groupOf(c) === g ? "selected" : ""} value="${g}">${g === "Ignore" ? "Don't count" : g}</option>`).join("")}</select>`;
@@ -726,14 +744,14 @@ function move(t, to) {
 }
 function unmove(k) { const was = read("rules", {}), next = { ...was }; delete next[k]; openTx = ""; write("rules", next); draw(); toast("Back to how it was", undo("rules", was)); }
 function drawSpend(data) {
-  const cats = Object.entries(data.unsorted), ign = Object.entries(data.ignored), out = Object.entries(data.skipped);
+  const cats = Object.entries(data.unsorted), ign = Object.entries(data.ignored), out = Object.entries(data.skipped), paidOff = round(data.toDebt.reduce((x, t) => x + t.a, 0));
   const parts = Object.entries(data.spent).filter(x => x[1] > 0), left = BUDGET - data.used;
-  $("shead").innerHTML = `<div><p class="num huge">${data.known ? money(data.used) : "–"}</p><p class="mute">${data.known ? `spent, ${money(Math.abs(left))} ${left < 0 ? "over your" : "left of"} ${pounds(BUDGET)}` : "Nothing recorded this month"}</p></div>` + (parts.length ? `<div class="mix" aria-hidden="true">${parts.map(([g, v]) => `<i style="--c:${style[g][0]};flex:${v.toFixed(2)} 1 0"></i>`).join("")}</div>` : "");
+  $("shead").innerHTML = `<div><p class="num huge">${data.known ? money(data.used) : "–"}</p><p class="mute">${data.known ? `spent, ${money(Math.abs(left))} ${left < 0 ? "over your" : "left of"} ${pounds(BUDGET)}` : "Nothing recorded this month"}</p>${paidOff ? `<p class="sm mute">Another ${money(paidOff)} went to debts, outside the limit.</p>` : ""}</div>` + (parts.length ? `<div class="mix" aria-hidden="true">${parts.map(([g, v]) => `<i style="--c:${style[g][0]};flex:${v.toFixed(2)} 1 0"></i>`).join("")}</div>` : "");
   $("unsorted").hidden = !cats.length;
   $("unsorted").innerHTML = `<h2>${money(data.spent.Unsorted)} needs a home</h2><p class="sm mute">It already comes off what's left. Pick where each one belongs and I'll remember.</p>` + cats.sort((a, b) => b[1] - a[1]).map(([c, v]) => `<div class="row sp"><span><b>${esc(data.shops[c] || c)}</b><br><span class="sm mute">${money(v)}</span></span>${sorter(c)}</div>`).join("");
   $("tiles").innerHTML = Object.keys(limits).map(g => { const left = limits[g] - data.spent[g], say = left < 0 ? "over" : "left"; return `<button type="button" data-filter="${g}" aria-pressed="${filter === g}" aria-label="${g}, ${data.known ? `${money(Math.abs(left))} ${say}${left < 0 ? "" : " of"} ${pounds(limits[g])}` : "no data"}" style="--c:${style[g][0]}"><span class="row" style="gap:4px">${icon(style[g][1])}<b class="one" style="font-size:12px">${g}</b></span><span class="num ${left < 0 ? "hot" : ""}">${data.known ? money(Math.abs(left)) : "–"}</span><span class="mute" style="font-size:12px">${say}${left < 0 ? "" : " of"} ${pounds(limits[g])}</span><span class="bar"><i style="width:${data.known ? Math.min(Math.max(left / (limits[g] || 1), 0), 1) * 100 : 0}%"></i></span></button>`; }).join("");
-  $("left-out").hidden = !data.moneyIn.length && !ign.length && !out.length;
-  $("left-out").innerHTML = `<summary><h2>Not counted</h2><span class="amt">${data.moneyIn.length + ign.length + out.length}</span></summary><div class="in">` + data.moneyIn.map(t => `<div class="row sp"><span>${esc(t.w || t.c)}<br><span class="sm mute">${money(-t.a)} in, ${nice(t.d)}</span></span><button type="button" data-refund="${esc(t.k)}">It's a refund</button></div>`).join("") + ign.map(([c, v]) => `<div class="row sp"><span>${esc(c)}<br><span class="sm mute">${money(Math.abs(v))} ${v < 0 ? "in" : "out"}</span></span>${sorter(c)}</div>`).join("") + out.map(([k, x]) => `<div class="row sp"><span>${esc(x.name)}<br><span class="sm mute">${money(Math.abs(x.sum))} ${x.sum < 0 ? "in" : "out"}, your choice</span></span><button type="button" data-unmove="${esc(k)}">Count it</button></div>`).join("") + "</div>";
+  $("left-out").hidden = !data.moneyIn.length && !ign.length && !out.length && !paidOff;
+  $("left-out").innerHTML = `<summary><h2>Not counted</h2><span class="amt">${data.toDebt.length + data.moneyIn.length + ign.length + out.length}</span></summary><div class="in">` + data.toDebt.map(t => `<div class="row sp"><span>${esc(nameOf(t))}<br><span class="sm mute">${money(t.a)} off a debt, ${nice(t.d)}</span></span><button type="button" data-count="${esc(t.k)}">Count it</button></div>`).join("") + data.moneyIn.map(t => `<div class="row sp"><span>${esc(t.w || t.c)}<br><span class="sm mute">${money(-t.a)} in, ${nice(t.d)}</span></span><button type="button" data-refund="${esc(t.k)}">It's a refund</button></div>`).join("") + ign.map(([c, v]) => `<div class="row sp"><span>${esc(c)}<br><span class="sm mute">${money(Math.abs(v))} ${v < 0 ? "in" : "out"}</span></span>${sorter(c)}</div>`).join("") + out.map(([k, x]) => `<div class="row sp"><span>${esc(x.name)}<br><span class="sm mute">${money(Math.abs(x.sum))} ${x.sum < 0 ? "in" : "out"}, your choice</span></span><button type="button" data-unmove="${esc(k)}">Count it</button></div>`).join("") + "</div>";
   const q = $("find").value.trim().toLowerCase(), rows = data.rows.filter(t => (!filter || t.g === filter) && (!q || (t.w + " " + t.c).toLowerCase().includes(q))).sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0);
   $("find").hidden = data.rows.length < 9 && !q;
   $("txh").textContent = (filter || "Payments") + (rows.length && (filter || q) ? ", " + money(rows.reduce((x, t) => x + t.a, 0)) : ""); $("txall").hidden = !filter;
@@ -742,7 +760,7 @@ function drawSpend(data) {
     const by = t.w === "Added by hand", line = `<span style="color:${style[t.g][0]}" title="${esc(t.c)}">${icon(style[t.g][1])}</span><span class="one">${esc(by ? t.c + ", by hand" : nameOf(t))}</span>`;
     if (!by && t.a > 0) return head + `<div><button type="button" class="line" data-tx="${esc(t.k)}" aria-expanded="${openTx === t.k}">${line}<span class="amt">${money(t.a)}</span></button>${openTx === t.k ? mover(t) : ""}</div>`;
     return head + `<div class="row">${line}${t.a < 0 ? `<span class="sm mute">refund</span>` : ""}<span class="amt">${money(t.a)}</span>${t.a < 0 ? `<button type="button" data-norefund="${esc(t.k)}" aria-label="Not a refund">✕</button>` : ""}</div>`; }).join("") + (rows.length > shown ? `<button type="button" id="moretx">Show ${rows.length - shown} more</button>` : "")
-    || `<p class="mute sm">${q || filter ? "Nothing matches." : data.imported && !data.detail ? "This month came from the older import, which kept totals only. Import it again to see each payment." : "No spending yet. Import from Emma or add a spend on Now."}</p>`;
+    || `<p class="mute sm">${q || filter ? "Nothing matches." : data.imported && !data.detail ? "This month came from the older import, which kept totals only. Import it again to see each payment." : "No spending yet. Import a bank file or add a spend on Now."}</p>`;
 }
 
 function drawBills(data) {
@@ -752,7 +770,7 @@ function drawBills(data) {
   strip += list.filter(b => b.from && !b.done).map(b => `<em style="position:absolute;bottom:41px;height:2px;background:var(--hot);opacity:.5;left:${(b.from - .5) / n * 100}%;width:${(b.day - b.from) / n * 100}%"></em>`).join("");
   strip += list.map(b => `<b class="${b.done ? "ok" : ""}" style="left:${(b.day - .5) / n * 100}%"></b>`).join("") + [1, 10, 20, n].map(i => `<span class="mono mute" style="left:${(i - .5) / n * 100}%">${i}</span>`).join("");
   const wait = next && day && day < 99 ? next[2] - day : null;
-  $("bhead").innerHTML = `<div><p class="num huge">${money(due)}</p><p class="mute">${due ? "still to pay, or not ticked" : list.length ? "All paid" : "No bills this month"}</p></div><div id="strip" aria-hidden="true">${strip}</div>` + (next && day < 99 ? `<p>Next: <b>${esc(next[0])}</b>, ${money(next[1])} ${wait === null ? "on " + nice(view + "-" + pad(next[2])) : wait === 0 ? "today" : wait === 1 ? "tomorrow" : "in " + wait + " days"}</p>` : "") + (total > limits.Bills ? `<p class="hot sm">These come to ${money(total)}, over your ${money(limits.Bills)} bills budget.</p>` : "");
+  $("bhead").innerHTML = `<div><p class="num huge">${money(due)}</p><p class="mute">${due ? "still to pay, or not ticked" : list.length ? "All paid" : "No bills this month"}</p></div><div id="strip" aria-hidden="true">${strip}</div>` + (next && day < 99 ? `<p>Next: <b>${esc(next[0])}</b>, ${money(next[1])} ${wait === null ? "on " + nice(view + "-" + pad(next[2])) : wait === 0 ? "today" : wait === 1 ? "tomorrow" : "in " + wait + " days"}</p>` : "") + (total > limits.Bills + 1 ? `<p class="hot sm">These come to ${money(total)}, over your ${money(limits.Bills)} bills budget.</p>` : "");
   $("bills").innerHTML = list.sort((a, b) => a.done - b.done || a.day - b.day).map(b => { const late = !b.done && b.day < day, on = nice(view + "-" + pad(b.day)), wide = b.from && !b.done && !late; return `<button type="button" class="line ${b.done ? "done" : ""}" data-bill="${esc(b.k)}" aria-pressed="${b.done}">${TICK}<span class="grow ${wide ? "" : "one"}">${esc(b.name)}${wide ? `<br><span class="sm mute">Direct debit ${on}, can be paid ${day >= b.from && day < 99 ? "now" : "from " + nice(view + "-" + pad(b.from))}</span>` : ""}</span>${wide ? "" : `<span class="sm ${late ? "hot" : "mute"}">${late ? "was " : ""}${on}${b.end ? ", last one" : ""}</span>`}<span class="amt" style="min-width:58px;text-align:right">${money(b.cost)}</span></button>`; }).join("");
   drawBillEdit(); drawSubs(); $("ics").hidden = !(plan().bills || []).length && !debts().length;
   if (!list.length) $("bills").innerHTML = `<p class="mute">No bills this month. Use “Add or change bills” to add one.</p>`;
@@ -805,7 +823,7 @@ function saveBill(form) {
 }
 function dropBill(name) { if (!planned()) return; const was = plan(); write("plan", { ...was, bills: was.bills.filter(b => b.name !== name) }); openBill = null; draw(); toast(`${name} removed`, undo("plan", was)); }
 function debtForm(d) {
-  return `<label class="sm">Name<input name="name" maxlength="40" value="${esc(d?.name || "")}" required></label><div class="two"><label class="sm">£ owed in total<input name="owed" type="number" min="0.01" max="1000000" step="0.01" inputmode="decimal" value="${d?.owed ?? ""}" required></label><label class="sm">I'll pay it on<input name="on" type="date" value="${esc(d?.on || "")}" required></label></div><div class="two"><label class="sm">Deadline<input name="by" type="date" value="${esc(d?.by || "")}"></label><label class="sm">Note<input name="what" maxlength="200" value="${esc(d?.what || "")}" placeholder="Optional"></label></div>` +
+  return `<label class="sm">Name<input name="name" maxlength="40" value="${esc(d?.name || "")}" required></label><div class="two"><label class="sm">£ owed in total<input name="owed" type="number" min="0.01" max="1000000" step="0.01" inputmode="decimal" value="${d?.owed ?? ""}" required></label><label class="sm">I'll pay it on<input name="on" type="date" value="${esc(d?.on || "")}" required></label></div><div class="two"><label class="sm">Deadline<input name="by" type="date" value="${esc(d?.by || "")}"></label><label class="sm">Note<input name="what" maxlength="200" value="${esc(d?.what || "")}" placeholder="Optional"></label></div><label class="sm">Name on your statement, so paying it stays outside your limit<input name="find" maxlength="120" value="${esc(d ? wordsIn(d.find) : "")}" placeholder="${d?.find && !wordsIn(d.find) ? "Already set up" : "Optional"}"></label>` +
     `<div class="row"><button class="go" style="flex:1">${d ? "Save" : "Add debt"}</button>${d ? `<button type="button" data-undebt="${esc(d.id)}">Remove</button>` : ""}</div>`;
 }
 function saveDebt(form) {
@@ -815,6 +833,7 @@ function saveDebt(form) {
   if (form.dataset.debtform && !d) return toast("That debt has changed on another device");
   if (!planned()) return;
   const next = { ...d, id: d?.id || "d" + Date.now(), name, owed, on, by, what: v.what.trim(), base: d ? d.base ?? d.owed : 0 }; if (next.base === owed) delete next.base;
+  if (v.find !== (d ? wordsIn(d.find) : "")) { const w = v.find.split(",").map(x => x.trim()).filter(Boolean); w.length ? next.find = w.map(quote).join("|") : delete next.find; }
   if (!write("plan", { ...was, debts: d ? all.map(x => x === d ? next : x) : [...all, next] })) return;
   document.activeElement.blur(); editDebt = openDebt = ""; folds[on] = true; if (!d) { form.reset(); $("debtfold").open = false; } draw(); toast(d ? "Saved" : "Debt added", undo("plan", was));
 }
@@ -847,7 +866,7 @@ function drawDebts() {
 function drawTrends(data) {
   const months = [-5, -4, -3, -2, -1, 0].map(i => shift(view, i)), sums = months.map(m => { const d = monthData(m); return d.known ? d.used : null; }), caps = months.map(m => total(limitsFor(m))), over = sums.filter((x, i) => x !== null && x > caps[i]).length, top = Math.max(...caps.map(c => c * 1.15), ...sums.map(x => x || 0)), known = sums.filter(x => x !== null);
   $("chart").innerHTML = months.map((m, i) => `<button type="button" data-month="${m}" ${m === view ? "aria-current='true'" : ""}><span>${sums[i] === null ? "–" : "£" + Math.round(sums[i])}</span><span class="pill ${sums[i] > caps[i] ? "over" : ""}"><i style="height:${Math.max(sums[i] || 0, 0) / top * 100}%"></i><em style="bottom:${caps[i] / top * 100}%"></em></span><span>${nice(m + "-01", { month: "short" })}</span></button>`).join("");
-  $("chartsay").textContent = known.length ? `Dashed line: that month's limit. ${over} of ${plural(known.length, "month")} went over.` : `Dashed line: your ${pounds(BUDGET)} limit. Import from Emma to fill this in.`;
+  $("chartsay").textContent = known.length ? `Dashed line: that month's limit. ${over} of ${plural(known.length, "month")} went over.` : `Dashed line: your ${pounds(BUDGET)} limit. Import a bank file to fill this in.`;
   const PANELS = [["diff", "Change"], ["cal", "Days"], ["pace", "Pace"], ["caps", "Limits"], ["shops", "Shops"]];
   const shops = {}; for (const t of data.rows) if (t.w && t.w !== "Added by hand" && t.g !== "Bills") shops[t.w] = (shops[t.w] || 0) + t.a;
   const best = Object.entries(shops).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 6);
@@ -866,7 +885,7 @@ function wholeMonth(m) {
 function drawCheck() {
   const now = thisMonth(), cap = limitsFor(now), sum = total(cap), full = [-6, -5, -4, -3, -2, -1].map(i => shift(now, i)).filter(wholeMonth), box = $("check");
   $("caps").hidden = !full.length;
-  if (!full.length) { box.innerHTML = `<h2>Is ${pounds(sum)} holding up?</h2><p class="sm mute">I need at least one finished month from Emma to tell you.</p><button type="button" data-go="data">Import or change limits</button>`; return; }
+  if (!full.length) { box.innerHTML = `<h2>Is ${pounds(sum)} holding up?</h2><p class="sm mute">I need at least one finished month of payments to tell you.</p><button type="button" data-go="data">Import or change limits</button>`; return; }
   const all = full.map(monthData), mean = all.reduce((x, d) => x + d.used, 0) / all.length, over = full.filter((m, i) => all[i].used > sum).length;
   const by = [...Object.keys(cap), "Unsorted"].map(g => ({ g, avg: all.reduce((x, d) => x + d.spent[g], 0) / all.length, cap: cap[g] || 0 })).filter(x => x.g !== "Unsorted" || x.avg > .5), top = Math.max(...by.map(x => Math.max(x.avg, x.cap)), 1);
   box.innerHTML = `<p class="num huge">${money(mean)}</p><p class="mute">a month, ${full.length > 1 ? `on average over ${full.length} finished months` : "in your last finished month"}</p><p style="margin-top:8px"><b class="${mean > sum ? "hot" : ""}">${mean > sum ? `${pounds(sum)} isn't holding` : over ? `${pounds(sum)} holds on average, not every month` : `${pounds(sum)} is holding up`}</b></p>`;
@@ -960,7 +979,7 @@ function drawPlan() {
   if (ok) {
     const come = income(), to = allTx().reduce((x, t) => t.d > x ? t.d : x, ""); real = { to: to >= come[0][0] ? to : "", by: {} };
     if (real.to) for (const m of Object.keys(read("tx", {}))) if (m >= come[0][0].slice(0, 7)) for (const t of monthData(m).rows) if (!String(t.k).startsWith("m")) real.by[t.d] = (real.by[t.d] || 0) + t.a;
-    if (!$("rate").dataset.set) { const v = Math.min(Math.round(total(limitsFor(thisMonth())) / 5) * 5, 1200); $("rate").value = v; $("rate").dataset.set = 1; }
+    if (!$("rate").dataset.set) { const v = Math.min(Math.round(total(limitsFor([thisMonth(), come[0][0].slice(0, 7)].sort()[1])) / 5) * 5, 1200); $("rate").value = v; $("rate").dataset.set = 1; }
     drawFlow();
   }
   $("labout").hidden = $("efold").hidden = !ok; if (ok) drawEarn(); drawGoals();
@@ -1024,7 +1043,7 @@ function drawLine(data) {
   const svg = $("line"), W = svg.clientWidth, H = 210; if (!W) return;
   const free = BUDGET - limits.Bills, n = lastDay(view), stop = view === thisMonth() ? +today().slice(8) : view < thisMonth() ? n : 0, sum = Array(n + 1).fill(0);
   svg.setAttribute("hidden", ""); $("linekey").textContent = "";
-  if (!data.detail && !data.typed || data.imported && !data.detail) { $("linesay").textContent = "Day by day"; $("linekey").textContent = "Import this month from Emma to see spending build up day by day."; return; }
+  if (!data.detail && !data.typed || data.imported && !data.detail) { $("linesay").textContent = "Day by day"; $("linekey").textContent = "Import this month's payments to see spending build up day by day."; return; }
   svg.removeAttribute("hidden");
   for (const t of data.rows) if (t.g !== "Bills") sum[+t.d.slice(8)] += t.a; for (let i = 1; i <= n; i++) sum[i] += sum[i - 1];
   const top = Math.max(free * 1.15, ...sum), x = i => 6 + i / n * (W - 12), y = v => H - 26 - Math.max(v, 0) / top * (H - 50), pts = sum.slice(0, stop + 1).map((v, i) => x(i).toFixed(1) + " " + y(v).toFixed(1)), ideal = free * stop / n, d = sum[stop] - ideal;
@@ -1036,12 +1055,12 @@ function drawLine(data) {
 
 function drawData() {
   sayState();
-  const cap = limitsFor(thisMonth());
-  $("limsum").textContent = pounds(total(cap)); $("limits").innerHTML = `<p class="sm mute">Changes start this month. Earlier months keep the limit they had.</p><div class="two">` + Object.keys(cap).map(g => `<label class="sm">${g}<input id="lim-${g}" data-lim="${g}" type="number" min="0" step="0.01" inputmode="decimal" value="${cap[g]}" required></label>`).join("") + `</div><button class="go">Save limits</button>`;
+  const cap = limitsFor(thisMonth()), later = Object.keys(read("limits", {})).filter(k => k > thisMonth()).sort()[0], soon = later && limitsFor(later);
+  $("limsum").textContent = pounds(total(cap)); $("limits").innerHTML = `<p class="sm mute">Changes start this month. Earlier months keep the limit they had.</p>${later ? `<p class="sm">From ${nice(later + "-01", { month: "long" })} it's <b>${pounds(total(soon))}</b>: ${Object.keys(cap).filter(g => soon[g] !== cap[g]).map(g => `${g} ${pounds(soon[g])}`).join(", ") || "the same split"}.</p>` : ""}<div class="two">` + Object.keys(cap).map(g => `<label class="sm">${g}<input id="lim-${g}" data-lim="${g}" type="number" min="0" step="0.01" inputmode="decimal" value="${cap[g]}" required></label>`).join("") + `</div><button class="go">Save limits</button>`;
   const rules = read("rules", {}), mine = Object.keys(rules).filter(k => /^(shop|pay):/.test(k)), names = {};
   if (mine.length) for (const t of allTx()) { names["shop:" + shopOf(t)] ||= nameOf(t); names["pay:" + t.k] ||= `${nameOf(t)}, ${money(t.a)} on ${nice(t.d)}`; }
   const cats = [...new Set([...allTx().map(t => t.c).filter(c => c !== LATER), ...Object.keys(rules).filter(k => !mine.includes(k))])].sort(); $("rulefold").hidden = !cats.length && !mine.length; $("rulesum").textContent = cats.length + mine.length;
-  $("rules").innerHTML = mine.map(k => `<div class="row"><span class="one">${esc(names[k] || k.replace(/^\w+:/, ""))}</span><span class="sm mute">${rules[k] === "Ignore" ? "not counted" : esc(rules[k])}</span><button type="button" data-unmove="${esc(k)}" aria-label="Go back to Emma's category">✕</button></div>`).join("") + cats.map(c => `<div class="row sp"><span>${esc(c)}</span>${sorter(c)}</div>`).join("");
+  $("rules").innerHTML = mine.map(k => `<div class="row"><span class="one">${esc(names[k] || k.replace(/^\w+:/, ""))}</span><span class="sm mute">${rules[k] === "Ignore" ? "not counted" : esc(rules[k])}</span><button type="button" data-unmove="${esc(k)}" aria-label="Undo this">✕</button></div>`).join("") + cats.map(c => `<div class="row sp"><span>${esc(c)}</span>${sorter(c)}</div>`).join("");
 }
 
 function menu() {
@@ -1374,6 +1393,7 @@ document.body.addEventListener("click", e => {
   else if (s.scope) { moveAll = s.scope === "all"; draw(); }
   else if (s.move) move(allTx().find(t => t.k === openTx), s.move);
   else if (s.unmove) unmove(s.unmove);
+  else if (s.count) { const t = allTx().find(x => x.k === s.count), was = read("rules", {}), g = t && groupOf(t.c); if (t) { write("rules", { ...was, ["pay:" + t.k]: Object.hasOwn(limits, g) ? g : "General" }); draw(); toast("Counted in your limit now", undo("rules", was)); } }
   else if ("editbill" in s) { openBill = openBill === s.editbill ? null : s.editbill; draw(); if (openBill === "") $("newbill").scrollIntoView({ block: "nearest" }); }
   else if (s.unbill) dropBill(s.unbill);
   else if (s.editdebt) { editDebt = s.editdebt; draw(); }
