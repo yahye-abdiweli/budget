@@ -115,8 +115,19 @@ nav button { background: none; color: var(--mute); padding: 0 14px; min-height: 
 #toast { position: absolute; z-index: 5; width: max-content; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); border-radius: 99px; padding: 4px 6px 4px 18px; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 32px); min-height: 48px; animation: lit .2s } #toast button { background: color-mix(in srgb, var(--bg) 18%, transparent); padding: 6px 14px; min-height: 40px }
 #auth { border: 0; padding: 0; width: 100%; height: 100%; max-width: none; max-height: none; background: var(--bg); color: var(--ink) } #auth[open] { display: grid; place-items: center } #auth::before { content: ""; position: fixed; inset: 0; background: var(--sky) }
 #auth form { position: relative; width: min(420px, calc(100% - 32px)); margin: 24px 0 } #auth label { display: grid; gap: 6px; font-size: 14px }
-#planets { display: block; width: 100%; height: 330px; cursor: pointer; touch-action: pan-y }
+#planets { display: block; width: 100%; height: 310px; cursor: pointer; touch-action: pan-y }
 .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; text-align: center } .cal button { position: relative; padding: 0; min-height: 0; aspect-ratio: 1; border-radius: 14px; background: none; font-size: 13px; display: grid; place-items: center; box-shadow: inset 0 0 0 1px var(--line) } .cal button::before { content: ""; position: absolute; width: calc(var(--v) * 100%); aspect-ratio: 1; border-radius: 50%; background: color-mix(in srgb, var(--go) 62%, transparent); box-shadow: 0 0 calc(var(--v) * 16px) color-mix(in srgb, var(--go) 50%, transparent) } .cal span { position: relative } .cal .off { opacity: .38 } .cal [aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--ink) } .cal .now { box-shadow: inset 0 0 0 2px var(--go) }
+/* every page but Now: one big answer straight on the background, one list, and the rest folded to a line each */
+.hero { display: grid; gap: 12px; align-content: start; padding: 10px 6px 14px; background: radial-gradient(closest-side, color-mix(in srgb, var(--bg) 58%, transparent), transparent) } .huge { font-size: clamp(50px, 15.5vw, 72px) } .hero .mute { color: color-mix(in srgb, var(--ink) 78%, transparent) }
+.fold { padding: 0; display: block } summary { list-style: none; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 20px; cursor: pointer; border-radius: 28px } summary::-webkit-details-marker { display: none } summary h2 { flex: 1; font-size: 16px } summary .amt { color: var(--mute) }
+summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: -4px 4px 0; border: solid var(--mute); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .2s } [open] > summary::after { transform: rotate(225deg); margin-top: 4px }
+.in { display: grid; gap: 14px; padding: 2px 20px 20px } .in.list { gap: 0; padding: 0 20px 10px } .fold[open] > .in { animation: in .3s cubic-bezier(.2, .9, .3, 1) }
+.slim > *, .list.slim button.line { padding: 3px 0 } .slim .row, .list.slim button.line { min-height: 48px } .slim .tick { width: 26px; height: 26px } .one { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .list > .day { display: flex; justify-content: space-between; padding: 14px 0 2px; border: 0; font-size: 13px; color: var(--mute) } .list > .day + * { border: 0 }
+.mix { display: flex; gap: 3px; height: 14px } .mix i { border-radius: 7px; background: var(--c); min-width: 4px; transition: flex-grow .6s }
+.six { grid-template-columns: repeat(3, 1fr); gap: 8px } .six button { border-radius: 22px; padding: 12px; gap: 3px } .six .num { font-size: 21px } .six .bar { height: 5px; margin-top: 5px } .six .ic { width: 16px; height: 16px }
+.act { display: flex; align-items: center; text-align: left; gap: 14px; padding: 14px 20px; color: inherit } .act .ic { color: var(--go) }
+.seg { display: flex; gap: 2px; padding: 4px; border-radius: 99px; background: var(--soft) } .seg button { flex: 1; background: none; padding: 0 4px; min-height: 40px; font-size: 14px; font-weight: 600; color: var(--mute) } .seg [aria-pressed=true] { background: var(--btn); color: var(--on) }
+.hero .chart { height: 170px } [data-look=cosmos] .hero, [data-look=cosmos] h1 { text-shadow: 0 0 3px #000b, 0 1px 12px #000 }
 @media (max-width: 420px) { nav button { padding: 0 11px } }
 #flow { display: block; width: 100%; height: 200px } #flow text { font-size: 13px; fill: var(--mute) }
 input[type=range] { appearance: none; -webkit-appearance: none; padding: 0; border: 0; min-height: 44px; background: none; cursor: pointer; touch-action: pan-y } input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 8px; background: linear-gradient(90deg, var(--go) var(--at, 50%), color-mix(in srgb, var(--ink) 16%, transparent) 0) } input[type=range]::-moz-range-track { height: 8px; border-radius: 8px; background: linear-gradient(90deg, var(--go) var(--at, 50%), color-mix(in srgb, var(--ink) 16%, transparent) 0) }
@@ -164,30 +175,39 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
       </div>
     </section>
     <section class="page" id="t-spend">
-      <div class="col"><div class="card lit" id="unsorted"></div><div class="tiles" id="tiles"></div><div class="card" id="left-out"></div></div>
-      <div class="col"><div class="card"><div class="row sp"><h2 id="txh"></h2><button id="txall">Show all</button></div><input id="find" type="search" placeholder="Search shops" aria-label="Search shops"><div class="list" id="tx" style="padding:0;display:grid"></div></div></div>
+      <div class="col"><div class="hero" id="shead"></div><div class="card lit" id="unsorted"></div><div class="tiles six" id="tiles"></div></div>
+      <div class="col"><div class="card"><div class="row sp"><h2 id="txh"></h2><button id="txall">Show all</button></div><input id="find" type="search" placeholder="Search shops" aria-label="Search shops"><div class="list slim" id="tx" style="padding:0"></div></div><details class="card fold" id="left-out"></details></div>
     </section>
-    <section class="page" id="t-bills"><div class="col"><div class="card lit" id="bhead"></div><div class="card list" id="bills"></div></div><div class="col"><div class="card" id="subs"></div>
-      <div class="card" id="dates"><h2>Get reminded</h2><p class="sm mute">Puts your bill dates and debt deadlines in your calendar, with an alert at 9am the day before. Do it again after anything changes.</p><button type="button" id="ics">Add dates to my calendar</button></div></div></section>
-    <section class="page" id="t-debts"><div class="col"><div class="col" id="dhead"></div><div class="card" id="system"><div><h2>Your debts in orbit</h2><p class="sm mute" id="orbsay"></p></div><canvas id="planets" role="img"></canvas></div><div class="card"><p class="sm mute" id="dnote"></p></div></div><div class="col" id="debts"></div></section>
-    <section class="page" id="t-plan"><div class="card lit" id="lasts"><div><h2 id="lsay"></h2><p class="sm mute" id="lsub"></p></div><svg id="flow" role="img" aria-label="Money left over time"></svg>
-        <label class="sm"><span class="row sp"><span>Spending a month</span><b class="amt" id="rout"></b></span><input type="range" id="rate" min="100" max="1200" step="5"></label>
+    <section class="page" id="t-bills">
+      <div class="col"><div class="hero" id="bhead"></div><div class="card list slim" id="bills"></div></div>
+      <div class="col"><details class="card fold" id="subs"></details><button type="button" class="card act" id="ics"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg><span><b>Add dates to my calendar</b><br><span class="sm mute">Bills and debt deadlines, with an alert at 9am the day before</span></span></button></div>
+    </section>
+    <section class="page" id="t-debts">
+      <div class="col"><div class="hero" id="dhead"></div><div id="system"><canvas id="planets" role="img"></canvas></div></div>
+      <div class="col"><div class="col" id="debts"></div><details class="card fold" id="dabout"><summary><h2>About these figures</h2></summary><p class="in sm mute" id="dnote"></p></details></div>
+    </section>
+    <section class="page" id="t-plan">
+      <div class="col" id="lasts"><div class="hero"><div><p class="mute" id="lpre"></p><p class="num huge" id="lsay"></p><p id="lsub"></p></div><svg id="flow" role="img" aria-label="Money left over time"></svg></div>
+        <div class="card"><label class="sm"><span class="row sp"><span>Spending a month</span><b class="amt" id="rout"></b></span><input type="range" id="rate" min="100" max="1200" step="5"></label>
         <label class="sm"><span class="row sp"><span>Extra income a month</span><b class="amt" id="eout"></b></span><input type="range" id="extra" min="0" max="800" step="5" value="0"></label>
-        <p id="lmax"></p><div class="row wrap"><button type="button" id="fit"></button><button type="button" id="usual"></button></div><p class="sm mute" id="lnote"></p></div>
+        <p class="sm" id="lmax"></p><div class="row wrap"><button type="button" id="fit"></button><button type="button" id="usual"></button></div></div></div>
       <div class="col"><div class="card list" id="goals"></div>
-      <form class="card" id="addgoal"><h2>Save for something</h2><label class="sm">What for<input id="gname" maxlength="40" required></label><div class="two"><label class="sm">How much, £<input id="gcost" type="number" min="1" max="1000000" step="0.01" inputmode="decimal" required></label><label class="sm">By<select id="gby"></select></label></div><button class="go">Add goal</button></form></div></section>
+      <details class="card fold" id="gfold"><summary><h2>Add a savings goal</h2></summary><form class="in" id="addgoal"><label class="sm">What for<input id="gname" maxlength="40" required></label><div class="two"><label class="sm">How much, £<input id="gcost" type="number" min="1" max="1000000" step="0.01" inputmode="decimal" required></label><label class="sm">By<select id="gby"></select></label></div><button class="go">Add goal</button></form></details>
+      <details class="card fold" id="labout"><summary><h2>What the forecast counts</h2></summary><p class="in sm mute" id="lnote"></p></details></div>
+    </section>
     <section class="page" id="t-trends">
-      <div class="col"><div class="card lit" id="check"></div><div class="card" id="diff"></div><div class="card" id="cal"></div></div>
-      <div class="col"><div class="card"><h2>Last 6 months</h2><div class="chart" id="chart"></div><p class="sm mute" id="chartsay"></p></div>
-      <div class="card"><h2 id="linesay"></h2><svg id="line" role="img" aria-label="Spending through the month, not counting bills"></svg><p class="sm mute" id="linekey"></p></div></div>
-      <div class="card list wide" id="shops"></div>
+      <div class="col"><div class="hero"><div id="check"></div><div class="chart" id="chart"></div><p class="sm mute" id="chartsay"></p></div></div>
+      <div class="col"><div class="seg" id="seg" role="group" aria-label="What to show"></div>
+        <div class="card" data-panel="diff" id="diff"></div><div class="card" data-panel="cal" id="cal"></div>
+        <div class="card" data-panel="pace" id="pace"><h2 id="linesay"></h2><svg id="line" role="img" aria-label="Spending through the month, not counting bills"></svg><p class="sm mute" id="linekey"></p></div>
+        <div class="card" data-panel="caps" id="caps"></div><div class="card" data-panel="shops" id="shops"></div></div>
     </section>
     <section class="page" id="t-data">
-      <div class="card lit"><h2>Import from Emma</h2><p class="sm mute">Any date range is fine. Only the days in the file are replaced.</p><label class="file go">Choose export<input type="file" id="file" accept=".xlsx,.csv"></label></div>
-      <div class="card"><h2>Sync</h2><p class="sm mute" id="synced" role="status"></p><div class="row wrap"><button id="syncnow">Sync now</button><button id="out">Sign out</button></div></div>
-      <div class="card"><h2>Backup, or move data in</h2><p class="sm mute">Copy a backup from any version of this app and paste it here. It's added to what you have, so nothing already here is lost.</p><button id="copy">Copy backup</button><textarea id="paste" rows="4" placeholder="Paste a backup here" aria-label="Backup to add"></textarea><button id="restore">Add this backup</button></div>
-      <form class="card" id="limits"></form>
-      <div class="card list" id="rules"></div>
+      <div class="col"><div class="card"><h2>Import from Emma</h2><p class="sm mute">Any date range is fine. Only the days in the file are replaced.</p><label class="file go">Choose export<input type="file" id="file" accept=".xlsx,.csv"></label></div>
+      <div class="card"><p class="sm mute" id="synced" role="status"></p><div class="row wrap"><button id="syncnow">Sync now</button><button id="out">Sign out</button></div></div></div>
+      <div class="col"><details class="card fold" id="limfold"><summary><h2>Monthly limits</h2><span class="amt" id="limsum"></span></summary><form class="in" id="limits"></form></details>
+      <details class="card fold" id="rulefold"><summary><h2>Where Emma's categories go</h2><span class="amt" id="rulesum"></span></summary><div class="in list slim" id="rules"></div></details>
+      <details class="card fold"><summary><h2>Backup, or move data in</h2></summary><div class="in"><p class="sm mute">Copy a backup from any version of this app and paste it here. It's added to what you have, so nothing already here is lost.</p><button id="copy">Copy backup</button><textarea id="paste" rows="4" placeholder="Paste a backup here" aria-label="Backup to add"></textarea><button id="restore">Add this backup</button></div></details></div>
     </section>
   </main>
 </div>
@@ -453,7 +473,9 @@ function toast(text, undo) {
 
 /* state */
 const TABS = [["now", "Now", "M12 21a9 9 0 1 1 9-9M12 12l5-5"], ["spend", "Spend", "M4 7h16M4 12h10M4 17h6"], ["bills", "Bills", style.Bills[1]], ["debts", "Debts", "M4 6l6 6 4-4 6 7M20 10v5h-5"], ["plan", "Plan", "M6 21V4M6 5h11l-2 4 2 4H6"], ["trends", "Trends", "M5 20v-7M12 20V4M19 20v-10"]];
-let tab = "now", view = thisMonth(), cat = "Takeaways", filter = "", openDebt = "", shown = 60;
+let tab = "now", view = thisMonth(), cat = "Takeaways", filter = "", openDebt = "", shown = 25, seg = "diff";
+const folds = {}; // which debt groups are open, as you left them
+document.addEventListener("toggle", e => { if (e.target.dataset?.fold) folds[e.target.dataset.fold] = e.target.open; }, true);
 const cost = () => Math.max(0, round(Number($("cost").value) || 0));
 
 /* the dial: one arc per category, one tick per day */
@@ -537,7 +559,7 @@ function enter(dir) {
 }
 function go(to) {
   const order = TABS.map(t => t[0]), from = order.indexOf(tab), next = order.indexOf(to), same = to === tab;
-  tab = to; filter = ""; shown = 60; draw(); $("scroll").scrollTop = 0; if (same) return tab === "now" && replay();
+  tab = to; filter = ""; shown = 25; draw(); $("scroll").scrollTop = 0; if (same) return tab === "now" && replay();
   enter(from < 0 || next < 0 ? 0 : Math.sign(next - from)); if (tab === "now") replay(true);
 }
 
@@ -572,14 +594,19 @@ function drawNow(data) {
 const sorter = c => `<select data-rule="${esc(c)}" aria-label="Where ${esc(c)} goes"><option value="">Choose</option>${[...Object.keys(limits), "Ignore"].map(g => `<option ${groupOf(c) === g ? "selected" : ""} value="${g}">${g === "Ignore" ? "Don't count" : g}</option>`).join("")}</select>`;
 function drawSpend(data) {
   const cats = Object.entries(data.unsorted), ign = Object.entries(data.ignored);
+  const parts = Object.entries(data.spent).filter(x => x[1] > 0), left = BUDGET - data.used;
+  $("shead").innerHTML = `<div><p class="num huge">${data.known ? money(data.used) : "–"}</p><p class="mute">${data.known ? `spent, ${money(Math.abs(left))} ${left < 0 ? "over your" : "left of"} ${pounds(BUDGET)}` : "Nothing recorded this month"}</p></div>` + (parts.length ? `<div class="mix" aria-hidden="true">${parts.map(([g, v]) => `<i style="--c:${style[g][0]};flex:${v.toFixed(2)} 1 0"></i>`).join("")}</div>` : "");
   $("unsorted").hidden = !cats.length;
   $("unsorted").innerHTML = `<h2>${money(data.spent.Unsorted)} needs a home</h2><p class="sm mute">It already comes off what's left. Pick where each Emma category belongs and I'll remember.</p>` + cats.map(([c, v]) => `<div class="row sp"><span><b>${esc(c)}</b><br><span class="sm mute">${money(v)}</span></span>${sorter(c)}</div>`).join("");
-  $("tiles").innerHTML = Object.keys(limits).map(g => { const left = limits[g] - data.spent[g]; return `<button type="button" data-filter="${g}" aria-pressed="${filter === g}" style="--c:${style[g][0]}"><span class="row">${icon(style[g][1])}<b class="sm">${g}</b></span><span class="num ${left < 0 ? "hot" : ""}">${data.known ? money(Math.abs(left)) : "–"}</span><span class="sm mute">${left < 0 ? "over your" : "left of"} ${pounds(limits[g])}</span><span class="bar"><i style="width:${data.known ? Math.min(Math.max(left / (limits[g] || 1), 0), 1) * 100 : 0}%"></i></span></button>`; }).join("");
+  $("tiles").innerHTML = Object.keys(limits).map(g => { const left = limits[g] - data.spent[g], say = left < 0 ? "over" : "left"; return `<button type="button" data-filter="${g}" aria-pressed="${filter === g}" aria-label="${g}, ${data.known ? `${money(Math.abs(left))} ${say}${left < 0 ? "" : " of"} ${pounds(limits[g])}` : "no data"}" style="--c:${style[g][0]}"><span class="row" style="gap:4px">${icon(style[g][1])}<b class="one" style="font-size:12px">${g}</b></span><span class="num ${left < 0 ? "hot" : ""}">${data.known ? money(Math.abs(left)) : "–"}</span><span class="mute" style="font-size:12px">${say}${left < 0 ? "" : " of"} ${pounds(limits[g])}</span><span class="bar"><i style="width:${data.known ? Math.min(Math.max(left / (limits[g] || 1), 0), 1) * 100 : 0}%"></i></span></button>`; }).join("");
   $("left-out").hidden = !data.moneyIn.length && !ign.length;
-  $("left-out").innerHTML = `<h2>Not counted</h2>` + data.moneyIn.map(t => `<div class="row sp"><span>${esc(t.w || t.c)}<br><span class="sm mute">${money(-t.a)} in, ${nice(t.d)}</span></span><button type="button" data-refund="${esc(t.k)}">It's a refund</button></div>`).join("") + ign.map(([c, v]) => `<div class="row sp"><span>${esc(c)}<br><span class="sm mute">${money(Math.abs(v))} ${v < 0 ? "in" : "out"}</span></span>${sorter(c)}</div>`).join("");
+  $("left-out").innerHTML = `<summary><h2>Not counted</h2><span class="amt">${data.moneyIn.length + ign.length}</span></summary><div class="in">` + data.moneyIn.map(t => `<div class="row sp"><span>${esc(t.w || t.c)}<br><span class="sm mute">${money(-t.a)} in, ${nice(t.d)}</span></span><button type="button" data-refund="${esc(t.k)}">It's a refund</button></div>`).join("") + ign.map(([c, v]) => `<div class="row sp"><span>${esc(c)}<br><span class="sm mute">${money(Math.abs(v))} ${v < 0 ? "in" : "out"}</span></span>${sorter(c)}</div>`).join("") + "</div>";
   const q = $("find").value.trim().toLowerCase(), rows = data.rows.filter(t => (!filter || t.g === filter) && (!q || (t.w + " " + t.c).toLowerCase().includes(q))).sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0);
-  $("txh").textContent = (filter || "All spending") + (rows.length ? ", " + money(rows.reduce((x, t) => x + t.a, 0)) : ""); $("txall").hidden = !filter;
-  $("tx").innerHTML = rows.slice(0, shown).map(t => `<div class="row"><span style="color:${style[t.g][0]}">${icon(style[t.g][1])}</span><span class="grow">${esc(t.w || t.c)}<br><span class="sm mute">${nice(t.d)}, ${esc(t.c)}${t.a < 0 ? ", refund" : ""}</span></span><span class="amt">${money(t.a)}</span>${t.a < 0 ? `<button type="button" data-norefund="${esc(t.k)}" aria-label="Not a refund">✕</button>` : ""}</div>`).join("") + (rows.length > shown ? `<button type="button" id="moretx">Show ${rows.length - shown} more</button>` : "")
+  $("find").hidden = data.rows.length < 9 && !q;
+  $("txh").textContent = (filter || "Payments") + (rows.length && (filter || q) ? ", " + money(rows.reduce((x, t) => x + t.a, 0)) : ""); $("txall").hidden = !filter;
+  const sums = {}, count = {}; for (const t of rows) { sums[t.d] = (sums[t.d] || 0) + t.a; count[t.d] = (count[t.d] || 0) + 1; } let day = "";
+  $("tx").innerHTML = rows.slice(0, shown).map(t => { const head = t.d === day ? "" : `<div class="day"><span>${t.d === today() ? "Today" : t.d === plusDays(today(), -1) ? "Yesterday" : nice(t.d, { weekday: "short", day: "numeric", month: "short" })}</span><span>${count[t.d] > 1 ? money(sums[t.d]) : ""}</span></div>`; day = t.d;
+    return head + `<div class="row"><span style="color:${style[t.g][0]}" title="${esc(t.c)}">${icon(style[t.g][1])}</span><span class="one">${esc(t.w === "Added by hand" ? t.c + ", by hand" : (t.w || t.c).split(" · ")[0])}</span>${t.a < 0 ? `<span class="sm mute">refund</span>` : ""}<span class="amt">${money(t.a)}</span>${t.a < 0 ? `<button type="button" data-norefund="${esc(t.k)}" aria-label="Not a refund">✕</button>` : ""}</div>`; }).join("") + (rows.length > shown ? `<button type="button" id="moretx">Show ${rows.length - shown} more</button>` : "")
     || `<p class="mute sm">${q || filter ? "Nothing matches." : data.imported && !data.detail ? "This month came from the older import, which kept totals only. Import it again to see each payment." : "No spending yet. Import from Emma or add a spend on Now."}</p>`;
 }
 
@@ -590,26 +617,28 @@ function drawBills(data) {
   strip += list.filter(b => b.from && !b.done).map(b => `<em style="position:absolute;bottom:41px;height:2px;background:var(--hot);opacity:.5;left:${(b.from - .5) / n * 100}%;width:${(b.day - b.from) / n * 100}%"></em>`).join("");
   strip += list.map(b => `<b class="${b.done ? "ok" : ""}" style="left:${(b.day - .5) / n * 100}%"></b>`).join("") + [1, 10, 20, n].map(i => `<span class="mono mute" style="left:${(i - .5) / n * 100}%">${i}</span>`).join("");
   const wait = next && day && day < 99 ? next[2] - day : null;
-  $("bhead").innerHTML = `<div><p class="num big">${money(due)}</p><p class="mute">${due ? "still to pay, or not ticked" : list.length ? "All paid" : "No bills this month"}</p></div><div id="strip" aria-hidden="true">${strip}</div>` + (next && day < 99 ? `<p>Next: <b>${esc(next[0])}</b>, ${money(next[1])} ${wait === null ? "on " + nice(view + "-" + pad(next[2])) : wait === 0 ? "today" : wait === 1 ? "tomorrow" : "in " + wait + " days"}</p>` : "") + (total > limits.Bills ? `<p class="hot sm">These come to ${money(total)}, over your ${money(limits.Bills)} bills budget.</p>` : "");
-  $("bills").innerHTML = list.map(b => `<button type="button" class="line ${b.done ? "done" : ""}" data-bill="${esc(b.k)}" aria-pressed="${b.done}">${TICK}<span class="grow">${esc(b.name)}<br><span class="sm ${!b.done && b.day < day ? "hot" : "mute"}">${!b.done && b.day < day ? "Was due" : b.from ? "Direct debit" : "Due"} ${nice(view + "-" + pad(b.day))}${b.from && !b.done && b.day >= day ? (day >= b.from && day < 99 ? ", can be paid now" : ", can be paid from " + nice(view + "-" + pad(b.from))) : ""}${b.end ? ", last one" : ""}</span></span><span class="amt">${money(b.cost)}</span></button>`).join("") + `<p class="sm mute">Ticks don't change what's left. An import ticks bills it can see.</p>`;
-  drawSubs(); $("dates").hidden = !(plan().bills || []).length && !debts().length;
+  $("bhead").innerHTML = `<div><p class="num huge">${money(due)}</p><p class="mute">${due ? "still to pay, or not ticked" : list.length ? "All paid" : "No bills this month"}</p></div><div id="strip" aria-hidden="true">${strip}</div>` + (next && day < 99 ? `<p>Next: <b>${esc(next[0])}</b>, ${money(next[1])} ${wait === null ? "on " + nice(view + "-" + pad(next[2])) : wait === 0 ? "today" : wait === 1 ? "tomorrow" : "in " + wait + " days"}</p>` : "") + (total > limits.Bills ? `<p class="hot sm">These come to ${money(total)}, over your ${money(limits.Bills)} bills budget.</p>` : "");
+  $("bills").innerHTML = list.sort((a, b) => a.done - b.done || a.day - b.day).map(b => { const late = !b.done && b.day < day, on = nice(view + "-" + pad(b.day)), wide = b.from && !b.done && !late; return `<button type="button" class="line ${b.done ? "done" : ""}" data-bill="${esc(b.k)}" aria-pressed="${b.done}">${TICK}<span class="grow ${wide ? "" : "one"}">${esc(b.name)}${wide ? `<br><span class="sm mute">Direct debit ${on}, can be paid ${day >= b.from && day < 99 ? "now" : "from " + nice(view + "-" + pad(b.from))}</span>` : ""}</span>${wide ? "" : `<span class="sm ${late ? "hot" : "mute"}">${late ? "was " : ""}${on}${b.end ? ", last one" : ""}</span>`}<span class="amt" style="min-width:58px;text-align:right">${money(b.cost)}</span></button>`; }).join("");
+  drawSubs(); $("ics").hidden = !(plan().bills || []).length && !debts().length;
   if (!list.length) $("bills").innerHTML = `<p class="mute">No bills listed. They appear here once they're in your account's plan.</p>`;
 }
 
 function drawDebts() {
   const debts = plan().debts || [], paid = read("debts", {}), of = d => Math.min(paid[d.id] || 0, d.owed), owed = debts.reduce((x, d) => x + d.owed, 0), gone = debts.reduce((x, d) => x + of(d), 0), t = today();
-  if (!debts.length) { $("dhead").innerHTML = `<div class="card lit"><h2>No debts listed</h2><p class="sm mute">They appear here once they're in your account's plan.</p></div>`; $("debts").innerHTML = ""; return; }
+  $("dabout").hidden = !debts.length;
+  if (!debts.length) { $("dhead").innerHTML = `<div><h2>No debts listed</h2><p class="sm mute">They appear here once they're in your account's plan.</p></div>`; $("debts").innerHTML = ""; return; }
   const open = debts.filter(d => of(d) < d.owed - .004), soon = open.slice().sort((a, b) => a.by < b.by ? -1 : a.by > b.by ? 1 : 0)[0], n = soon ? gap(t, soon.by) : 0;
-  $("dhead").innerHTML = `<div class="card lit"><div><p class="num big">${money(owed - gone)}</p><p class="mute">${open.length ? esc(plan().debtSay || "still to clear") : "All cleared"}</p></div><div class="bar"><i style="width:${gone / owed * 100}%"></i></div><div class="row sp sm mute"><span>${money(gone)} paid</span><span>${debts.length - open.length} of ${debts.length} cleared</span></div>` +
-    (soon ? `<p>${n < 0 ? "<b class='hot'>Deadline passed</b>" : n === 0 ? "<b class='hot'>Due today</b>" : `<b>${plural(n, "day")}</b> to the next deadline`}: ${esc(soon.name)}</p>` : "") + `</div>`;
+  $("dhead").innerHTML = `<div><p class="num huge">${money(owed - gone)}</p><p class="mute">${open.length ? esc(plan().debtSay || "still to clear") : "All cleared"}</p></div><div class="bar"><i style="width:${gone / owed * 100}%"></i></div><div class="row sp sm mute"><span>${money(gone)} paid</span><span>${debts.length - open.length} of ${debts.length} cleared</span></div>` +
+    (soon ? `<p>${n < 0 ? "<b class='hot'>Deadline passed</b>" : n === 0 ? "<b class='hot'>Due today</b>" : `<b>${plural(n, "day")}</b> to the next deadline`}: ${esc(soon.name)}</p>` : "");
   $("dnote").textContent = "Kept apart from your monthly budget. " + (plan().debtNote || "");
-  $("debts").innerHTML = [...new Set(debts.map(d => d.on))].sort().map(on => [on, (plan().debtDates || []).find(x => x[0] === on)?.[1] || nice(on)]).map(([on, name]) => {
-    const set = debts.filter(d => d.on === on);
-    return `<div class="card list"><div class="row sp"><h2>${esc(name)}<br><span class="sm mute" style="font-weight:500">Pay on ${nice(on)}</span></h2><span class="num" style="font-size:26px">${money(set.reduce((x, d) => x + d.owed - of(d), 0))}</span></div>` + set.map(d => {
+  const sets = [...new Set(debts.map(d => d.on))].sort(), first = sets.find(on => open.some(d => d.on === on));
+  $("debts").innerHTML = sets.map(on => [on, (plan().debtDates || []).find(x => x[0] === on)?.[1] || nice(on)]).map(([on, name]) => {
+    const set = debts.filter(d => d.on === on).sort((a, b) => open.includes(b) - open.includes(a)), rest = set.reduce((x, d) => x + d.owed - of(d), 0);
+    return `<details class="card fold" data-fold="${esc(on)}" ${folds[on] ?? on === first ? "open" : ""}><summary><h2>${esc(name)}<br><span class="sm mute" style="font-weight:500">${rest < .005 ? "All cleared" : "Pay on " + nice(on)}</span></h2><span class="num" style="font-size:22px">${money(rest)}</span></summary><div class="in list slim">` + set.map(d => {
       const rest = d.owed - of(d), done = rest < .005, k = gap(t, d.by), isOpen = openDebt === d.id;
-      return `<div class="${done ? "done" : ""}" style="padding:0"><button type="button" class="line" data-debt="${esc(d.id)}" aria-expanded="${isOpen}">${TICK}<span class="grow">${esc(d.name)}<br><span class="sm ${!done && k <= 7 ? "hot" : "mute"}">${done ? "Cleared" : (k < 0 ? "Was due " : "By ") + nice(d.by)}</span>${d.bill ? `<span class="sm mute"> · also in Bills</span>` : ""}</span><span class="amt">${money(done ? d.owed : rest)}</span></button>` +
-        (isOpen ? `<form class="col" data-pay="${esc(d.id)}" style="padding:0 0 16px"><p class="sm mute">${esc(d.what)}</p><div class="row"><input id="pay-${esc(d.id)}" type="number" step="0.01" min="0" max="${d.owed}" inputmode="decimal" value="${of(d) || ""}" placeholder="Paid so far" aria-label="Paid so far on ${esc(d.name)}"><button>Save</button></div><button type="button" data-full="${esc(d.id)}">${done ? "Mark as unpaid" : "Paid in full"}</button></form>` : "") + "</div>";
-    }).join("") + "</div>";
+      return `<div class="${done ? "done" : ""}"><button type="button" class="line" data-debt="${esc(d.id)}" aria-expanded="${isOpen}">${TICK}<span class="grow one">${esc(d.name)}</span>${done || d.by === d.on && k >= 0 ? "" : `<span class="sm ${k <= 7 ? "hot" : "mute"}">${(k < 0 ? "was " : "by ") + nice(d.by)}</span>`}<span class="amt">${money(done ? d.owed : rest)}</span></button>` +
+        (isOpen ? `<form class="col" data-pay="${esc(d.id)}" style="padding:0 0 16px"><p class="sm mute">${esc(d.what)} Deadline ${nice(d.by)}.${d.bill ? " Also in Bills." : ""}</p><div class="row"><input id="pay-${esc(d.id)}" type="number" step="0.01" min="0" max="${d.owed}" inputmode="decimal" value="${of(d) || ""}" placeholder="Paid so far" aria-label="Paid so far on ${esc(d.name)}"><button>Save</button></div><button type="button" data-full="${esc(d.id)}">${done ? "Mark as unpaid" : "Paid in full"}</button></form>` : "") + "</div>";
+    }).join("") + "</div></details>";
   }).join("");
 }
 
@@ -617,11 +646,14 @@ function drawTrends(data) {
   const months = [-5, -4, -3, -2, -1, 0].map(i => shift(view, i)), sums = months.map(m => { const d = monthData(m); return d.known ? d.used : null; }), caps = months.map(m => total(limitsFor(m))), over = sums.filter((x, i) => x !== null && x > caps[i]).length, top = Math.max(...caps.map(c => c * 1.15), ...sums.map(x => x || 0)), known = sums.filter(x => x !== null);
   $("chart").innerHTML = months.map((m, i) => `<button type="button" data-month="${m}" ${m === view ? "aria-current='true'" : ""}><span>${sums[i] === null ? "–" : "£" + Math.round(sums[i])}</span><span class="pill ${sums[i] > caps[i] ? "over" : ""}"><i style="height:${Math.max(sums[i] || 0, 0) / top * 100}%"></i><em style="bottom:${caps[i] / top * 100}%"></em></span><span>${nice(m + "-01", { month: "short" })}</span></button>`).join("");
   $("chartsay").textContent = known.length ? `Dashed line: that month's limit. ${over} of ${plural(known.length, "month")} went over.` : `Dashed line: your ${pounds(BUDGET)} limit. Import from Emma to fill this in.`;
-  drawCheck(); drawDiff(data); drawCal(data); drawLine(data);
+  const PANELS = [["diff", "Change"], ["cal", "Days"], ["pace", "Pace"], ["caps", "Limits"], ["shops", "Shops"]];
   const shops = {}; for (const t of data.rows) if (t.w && t.w !== "Added by hand" && t.g !== "Bills") shops[t.w] = (shops[t.w] || 0) + t.a;
   const best = Object.entries(shops).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 6);
   $("shops").hidden = !best.length;
-  $("shops").innerHTML = `<h2>Where it went, bills aside</h2>` + best.map(([w, v]) => `<div class="col" style="gap:6px"><div class="row sp"><span>${esc(w)}</span><span class="amt">${money(v)}</span></div><div class="bar"><i style="width:${v / best[0][1] * 100}%"></i></div></div>`).join("");
+  $("shops").innerHTML = `<h2>Top shops, bills aside</h2>` + best.map(([w, v]) => `<div class="col" style="gap:6px"><div class="row sp"><span>${esc(w)}</span><span class="amt">${money(v)}</span></div><div class="bar"><i style="width:${v / best[0][1] * 100}%"></i></div></div>`).join("");
+  drawCheck(); drawDiff(data); drawCal(data); $("pace").hidden = false;
+  const have = PANELS.filter(([k]) => !$(k).hidden), on = have.some(x => x[0] === seg) ? seg : have[0][0]; for (const [k] of PANELS) $(k).hidden = k !== on;
+  $("seg").innerHTML = have.map(([k, n]) => `<button type="button" data-seg="${k}" aria-pressed="${k === on}">${n}</button>`).join(""); if (on === "pace") drawLine(data);
 }
 // a month whose import starts late or stops early would drag the average down
 function wholeMonth(m) {
@@ -631,14 +663,12 @@ function wholeMonth(m) {
 }
 function drawCheck() {
   const now = thisMonth(), cap = limitsFor(now), sum = total(cap), full = [-6, -5, -4, -3, -2, -1].map(i => shift(now, i)).filter(wholeMonth), box = $("check");
+  $("caps").hidden = !full.length;
   if (!full.length) { box.innerHTML = `<h2>Is ${pounds(sum)} holding up?</h2><p class="sm mute">I need at least one finished month from Emma to tell you.</p><button type="button" data-go="data">Import or change limits</button>`; return; }
   const all = full.map(monthData), mean = all.reduce((x, d) => x + d.used, 0) / all.length, over = full.filter((m, i) => all[i].used > sum).length;
   const by = [...Object.keys(cap), "Unsorted"].map(g => ({ g, avg: all.reduce((x, d) => x + d.spent[g], 0) / all.length, cap: cap[g] || 0 })).filter(x => x.g !== "Unsorted" || x.avg > .5), top = Math.max(...by.map(x => Math.max(x.avg, x.cap)), 1);
-  const pot = plan().pot, ends = pot && plusDays(pot.from, Math.round(pot.amount / Math.max(mean, 1) * 30.4));
-  box.innerHTML = `<div><h2>${mean > sum ? `No, ${pounds(sum)} isn't holding` : over ? `${pounds(sum)} holds on average, not every month` : `Yes, ${pounds(sum)} is holding up`}</h2><p class="sm mute">${full.length > 1 ? "Last " + full.length + " finished months" : "Your last finished month"} against today's limits. ${over} went over.</p></div>
-    <div><span class="num big">${money(mean)}</span> <span class="mute">a month on average</span></div>` +
-    by.map(x => `<div class="col" style="gap:6px;--c:${style[x.g][0]}"><div class="row sp sm"><span>${x.g}</span><span class="${x.avg > x.cap ? "hot" : "mute"}">${money(x.avg)} ${x.g === "Unsorted" ? "with no category" : "of " + pounds(x.cap)}</span></div><div class="bar" style="position:relative"><i style="width:${Math.max(x.avg, 0) / top * 100}%"></i><em style="position:absolute;top:0;bottom:0;width:2px;background:var(--ink);left:calc(${x.cap / top * 100}% - 2px)"></em></div></div>`).join("") +
-    (pot && now < pot.until && mean > 0 ? `<p class="sm">At this average, ${esc(pot.name)} would last until about <b>${nice(ends, { month: "long", year: "numeric" })}</b> with no other income.</p>` : "") + `<button type="button" data-go="data">Change limits</button>`;
+  box.innerHTML = `<p class="num huge">${money(mean)}</p><p class="mute">a month, ${full.length > 1 ? `on average over ${full.length} finished months` : "in your last finished month"}</p><p style="margin-top:8px"><b class="${mean > sum ? "hot" : ""}">${mean > sum ? `${pounds(sum)} isn't holding` : over ? `${pounds(sum)} holds on average, not every month` : `${pounds(sum)} is holding up`}</b></p>`;
+  $("caps").innerHTML = `<div class="row sp"><h2>Average against limits</h2></div>` + by.map(x => `<div class="col" style="gap:6px;--c:${style[x.g][0]}"><div class="row sp sm"><span>${x.g}</span><span class="${x.avg > x.cap ? "hot" : "mute"}">${money(x.avg)} ${x.g === "Unsorted" ? "with no category" : "of " + pounds(x.cap)}</span></div><div class="bar" style="position:relative;height:10px"><i style="width:${Math.max(x.avg, 0) / top * 100}%"></i><em style="position:absolute;top:0;bottom:0;width:2px;background:var(--ink);left:calc(${x.cap / top * 100}% - 2px)"></em></div></div>`).join("") + `<button type="button" data-go="data">Change limits</button>`;
 }
 /* what changed: this month against the same days of the month before */
 function drawDiff(data) {
@@ -675,8 +705,8 @@ function subscriptions() {
 function drawSubs() {
   const box = $("subs"), list = subscriptions(), hidden = Object.values(read("subs", {})).some(v => v === false), sum = list.reduce((x, s) => x + s.cost, 0);
   const months = Object.keys(read("tx", {})).length;
-  box.innerHTML = `<div><h2>${list.length ? `${plural(list.length, "repeat payment")}, ${money(sum)} a month` : "Subscription finder"}</h2><p class="sm mute">${list.length ? `That's ${money(sum * 12)} a year. Found by looking for the same payment every month.` : months < 2 ? "Finds payments that come out every month, including ones you forgot. It needs at least two months from Emma, and three works better." : "No payment repeats every month in what you've imported."}</p></div>` +
-    list.map(s => { const bill = billsFor(s.last.slice(0, 7)).find(b => b[3].test(s.full)), off = bill && Math.abs(bill[1] - s.cost) > .02; return `<div class="row sp"><span style="flex:1">${esc(s.name)}<br><span class="sm mute">${money(s.cost * 12)} a year, last paid ${nice(s.last)}</span>${s.was ? `<br><span class="sm ${s.cost > s.was ? "hot" : "mute"}">${s.cost > s.was ? "Went up" : "Went down"} from ${money(s.was)} on ${nice(s.rose)}</span>` : ""}${off ? `<br><span class="sm hot">Your bills list says ${money(bill[1])}</span>` : ""}${bill ? "" : `<br><span class="sm hot">Not in your bills list</span>`}</span><span class="amt">${money(s.cost)}</span><button type="button" data-nosub="${esc(s.who)}" aria-label="${esc(s.name)} isn't a subscription" style="padding:8px 14px">✕</button></div>`; }).join("") + (hidden ? `<button type="button" id="allsubs">Show the ones I removed</button>` : "");
+  box.innerHTML = `<summary><h2>Repeat payments</h2><span class="amt">${list.length ? money(sum) + " a month" : months < 2 ? "" : "None found"}</span></summary><div class="in">` + (list.length ? "" : `<p class="sm mute">${months < 2 ? "Finds payments that come out every month, including ones you forgot. It needs at least two months from Emma, and three works better." : "No payment repeats every month in what you've imported."}</p>`) +
+    `<div class="list slim" style="padding:0">` + list.map(s => { const bill = billsFor(s.last.slice(0, 7)).find(b => b[3].test(s.full)), off = bill && Math.abs(bill[1] - s.cost) > .02, flags = [...(s.was ? [`${s.cost > s.was ? "up" : "down"} from ${money(s.was)}`] : []), ...(off ? ["your bills list says " + money(bill[1])] : []), ...(bill ? [] : ["not in your bills list"])]; return { n: flags.length, html: `<div class="row"><span style="flex:1">${esc(s.name)}<br><span class="sm ${flags.length ? "hot" : "mute"}">${flags.length ? flags.join(", ").replace(/^./, c => c.toUpperCase()) : money(s.cost * 12) + " a year"}</span></span><span class="amt">${money(s.cost)}</span><button type="button" data-nosub="${esc(s.who)}" aria-label="${esc(s.name)} isn't a subscription" style="padding:0;width:44px;background:none;color:var(--mute)">✕</button></div>` }; }).sort((a, b) => !!b.n - !!a.n).map(x => x.html).join("") + "</div>" + (list.length ? `<p class="sm mute">${money(sum * 12)} a year in total. Tap ✕ if one isn't a subscription.</p>` : "") + (hidden ? `<button type="button" id="allsubs">Show the ones I removed</button>` : "") + "</div>";
 }
 
 /* dates for the phone's calendar. Each has a fixed id, so most calendars update it instead of adding a copy. */
@@ -697,6 +727,7 @@ $("ics").onclick = () => {
 
 /* plan ahead: the money still to come, spent evenly. Days the import covers use what was really spent. */
 const income = () => { const p = plan().pot; return p ? (p.in?.length ? p.in : [[p.from, p.amount]]).slice().sort((a, b) => a[0] < b[0] ? -1 : 1) : []; };
+for (const id of ["subs", "gfold", "limfold"]) $(id).open = innerWidth >= 860; // there is room for them on a computer
 let real = null;
 // bills that finish during the forecast: spending drops by their cost from the month after
 const ending = () => { const m = income()[0][0].slice(0, 7); return (plan().bills || []).filter(b => b.until && b.until >= m && b.until < plan().pot.until && b.since !== b.until).map(b => ({ name: b.name, from: shift(b.until, 1), cost: b.cost.filter(c => c[0] <= b.until).at(-1)?.[1] ?? b.cost[0][1] })); };
@@ -717,7 +748,7 @@ function drawPlan() {
     if (!$("rate").dataset.set) { const v = Math.min(Math.round(total(limitsFor(thisMonth())) / 5) * 5, 1200); $("rate").value = v; $("rate").dataset.set = 1; }
     drawFlow();
   }
-  drawGoals();
+  $("labout").hidden = !ok; drawGoals();
 }
 function drawFlow() {
   const svg = $("flow"), W = svg.clientWidth, H = 200, pot = plan().pot; if (!pot || !W || !real || $("lasts").hidden) return;
@@ -725,17 +756,18 @@ function drawFlow() {
   for (const [id, out, v] of [["rate", "rout", rate], ["extra", "eout", extra]]) { const r = $(id); r.style.setProperty("--at", (v - r.min) / (r.max - r.min) * 100 + "%"); $(out).textContent = pounds(v); r.setAttribute("aria-valuetext", pounds(v) + " a month"); }
   let most = 0; if (forecast(0, extra).dry === "") { let hi = 5000; while (hi - most > 1) { const mid = (most + hi) / 2; forecast(mid, extra).dry ? hi = mid : most = mid; } } most = Math.floor(most);
   const long = d => nice(d, { day: "numeric", month: "long" });
-  $("lsay").textContent = f.dry ? f.back ? `You'd be short from ${long(f.dry)} to ${long(f.back)}` : `Your money runs out around ${long(f.dry)}` : `Your money lasts to ${last}`; $("lsay").style.color = f.dry ? "var(--hot)" : "";
-  $("lsub").textContent = f.dry ? `${f.again ? `Then it runs out again around ${long(f.again)}. ` : ""}${money(-Math.min(...f.out.map(x => x[1])))} short at the lowest point, by ${last}.` : `${money(f.left)} left over then.`;
+  const short = d => nice(d, { day: "numeric", month: "short" });
+  $("lpre").textContent = `At ${pounds(rate)} a month${extra ? ` with ${pounds(extra)} extra` : ""}, ` + (f.dry ? f.back ? "you'd run short on" : "your money runs out around" : "your money lasts to"); $("lsay").textContent = short(f.dry || f.end); $("lsay").style.color = f.dry ? "var(--hot)" : "";
+  $("lsub").textContent = f.dry ? `${f.back ? `Until the payment on ${long(f.back)}${f.again ? `, then again from ${long(f.again)}` : ""}. ` : ""}${money(-Math.min(...f.out.map(x => x[1])))} short by ${last}.` : `With ${money(f.left)} left over.`;
   const min = Math.min(0, ...f.out.map(x => x[1])), top = Math.max(...f.out.map(x => x[1])) * 1.12, x = i => 4 + i / (f.out.length - 1) * (W - 8), y = v => 14 + (top - v) / (top - min) * (H - 40), pts = f.out.map((p, i) => x(i).toFixed(1) + " " + y(p[1]).toFixed(1)), zero = y(0).toFixed(1), at = d => f.out.findIndex(p => p[0] === d);
   const ticks = f.out.map((p, i) => [p[0], i]).filter(p => p[0].endsWith("-01")).filter((p, i, a) => a.length <= 5 || i % 2 === 0), now = at(today());
   svg.innerHTML = `<defs><clipPath id="above"><path d="M0 0H${W}V${zero}H0z"/></clipPath><clipPath id="below"><path d="M0 ${zero}H${W}V${H}H0z"/></clipPath></defs>` + [["above", "--go"], ["below", "--hot"]].map(([c, v]) => `<g clip-path="url(#${c})"><path d="M${pts.join("L")}L${x(f.out.length - 1)} ${zero}L${x(0)} ${zero}Z" fill="var(${v})" opacity=".2"/><path d="M${pts.join("L")}" fill="none" stroke="var(${v})" stroke-width="3" stroke-linejoin="round"/></g>`).join("") + `<path d="M4 ${zero}H${W - 4}" stroke="var(--ink)" stroke-opacity=".5"/>` +
     come.map((c, i) => { const k = at(c[0]), px = x(k); return `<circle cx="${px}" cy="${y(f.out[k][1])}" r="4.5" fill="var(--ink)"/><text x="${Math.min(px + 8, W - 60)}" y="${Math.max(y(f.out[k][1]) - 4, 12)}" style="fill:var(--ink)">+${pounds(Math.round(c[1]))}</text>`; }).join("") + (now > 0 ? `<path d="M${x(now)} 14V${H - 26}" stroke="var(--ink)" stroke-dasharray="2 4"/>` : "") + ticks.map(([d, i]) => `<text x="${x(i)}" y="${H - 4}">${nice(d, { month: "short" })}</text>`).join("");
-  $("lmax").innerHTML = most > 0 ? `To reach ${last}, spend at most <b>${pounds(most)}</b> a month${over.length ? " now" : ""}${f.dry && rate > most ? `, or earn about <b>${pounds(Math.ceil((rate - most) / 5) * 5)}</b> a month more` : ""}.` : "There isn't enough coming in to reach " + last + ".";
-  const to = Math.floor(most / 5) * 5; $("fit").hidden = to === rate || to < +$("rate").min || to > +$("rate").max; $("fit").textContent = `Try ${pounds(to)} a month`; $("fit").onclick = () => { $("rate").value = to; drawFlow(); };
+  $("lmax").innerHTML = most > 0 ? `To reach ${last}, spend up to <b>${pounds(most)}</b> a month${over.length ? " now" : ""}${f.dry && rate > most ? `, or earn <b>${pounds(Math.ceil((rate - most) / 5) * 5)}</b> a month more` : ""}.` : "There isn't enough coming in to reach " + last + ".";
+  const to = Math.floor(most / 5) * 5; $("fit").hidden = to === rate || to < +$("rate").min || to > +$("rate").max; $("fit").textContent = `Try ${pounds(to)}`; $("fit").onclick = () => { $("rate").value = to; drawFlow(); };
   const full = [-6, -5, -4, -3, -2, -1].map(i => shift(thisMonth(), i)).filter(wholeMonth), usual = full.length ? Math.round(full.reduce((x, m) => x + monthData(m).used, 0) / full.length / 5) * 5 : 0;
-  $("usual").hidden = !usual || usual === rate || usual < +$("rate").min || usual > +$("rate").max; $("usual").textContent = `Try your real average, ${pounds(usual)}`; $("usual").onclick = () => { $("rate").value = usual; drawFlow(); };
-  $("lnote").textContent = `Counts ${pot.name || "the money still to come"}, and assumes debts are paid on their dates.` + over.map(b => ` ${b.name} finishes in ${nice(shift(b.from, -1) + "-01", { month: "long" })}, so spending drops by ${money(b.cost)} a month after that.`).join("") + (real.to ? ` Uses your real spending up to ${nice(real.to)}. Set debt repayments to "Don't count" so they aren't taken off twice.` : "") + " Moving these sliders doesn't change your limits.";
+  $("usual").hidden = !usual || usual === rate || usual < +$("rate").min || usual > +$("rate").max; $("usual").textContent = `Your real average, ${pounds(usual)}`; $("usual").onclick = () => { $("rate").value = usual; drawFlow(); };
+  $("lnote").textContent = `Counts ${pot.name || "the money still to come"}, and assumes debts are paid on their dates.` + over.map(b => ` ${b.name} finishes in ${nice(shift(b.from, -1) + "-01", { month: "long" })}, so spending drops by ${money(b.cost)} a month after that.`).join("") + (real.to ? ` Uses your real spending up to ${nice(real.to)}. Set debt repayments to "Don't count" so they aren't taken off twice.` : "") + " Goals aren't taken off, and moving the sliders doesn't change your limits.";
 }
 for (const id of ["rate", "extra"]) $(id).oninput = drawFlow;
 const monthsTo = m => Math.max((+m.slice(0, 4) - +thisMonth().slice(0, 4)) * 12 + +m.slice(5) - +thisMonth().slice(5) + 1, 1);
@@ -743,7 +775,7 @@ let openGoal = "";
 function drawGoals() {
   const all = Object.entries(read("goals", {})).sort((a, b) => a[1].by < b[1].by ? -1 : 1), need = g => Math.max(g.target - g.saved, 0) / monthsTo(g.by), sum = all.reduce((x, g) => x + need(g[1]), 0);
   $("goals").hidden = !all.length;
-  $("goals").innerHTML = `<div><h2>${sum > .004 ? `Set aside ${money(Math.ceil(sum * 100 - 1e-6) / 100)} a month` : "Goals reached"}</h2><p class="sm mute">Kept apart from your monthly limit, so it comes on top.</p></div>` + all.map(([id, g]) => {
+  $("goals").innerHTML = `<div class="row sp"><h2>Goals</h2><span class="amt mute">${sum > .004 ? money(Math.ceil(sum * 100 - 1e-6) / 100) + " a month" : "Reached"}</span></div>` + all.map(([id, g]) => {
     const left = g.target - g.saved, done = left < .005, late = !done && g.by < thisMonth(), isOpen = openGoal === id;
     return `<div class="col"><button type="button" class="line" data-goal="${esc(id)}" aria-expanded="${isOpen}" style="padding:0"><span class="grow">${esc(g.name)}<br><span class="sm ${late ? "hot" : "mute"}">${done ? "Reached" : late ? `${money(left)} to go, was due ${label(g.by)}` : `${money(Math.ceil(need(g) * 100 - 1e-6) / 100)} a month until ${label(g.by)}`}</span></span><span class="amt" style="text-align:right">${money(g.saved)}<br><span class="sm mute">of ${pounds(g.target)}</span></span></button><div class="bar"><i style="width:${Math.min(g.saved / g.target, 1) * 100}%"></i></div>` +
       (isOpen ? `<form class="row" data-save="${esc(id)}"><input id="saved" type="number" min="0" max="1000000" step="0.01" inputmode="decimal" value="${g.saved || ""}" placeholder="Saved so far" aria-label="Saved so far for ${esc(g.name)}"><button>Save</button><button type="button" data-ungoal="${esc(id)}">Remove</button></form>` : "") + "</div>";
@@ -778,9 +810,9 @@ function drawLine(data) {
 function drawData() {
   sayState();
   const cap = limitsFor(thisMonth());
-  $("limits").innerHTML = `<div class="row sp"><h2>Monthly limits</h2><span class="num" style="font-size:28px" id="limsum">${pounds(total(cap))}</span></div><p class="sm mute">Changes start this month. Earlier months keep the limit they had.</p><div class="tiles">` + Object.keys(cap).map(g => `<label class="sm">${g}<input id="lim-${g}" data-lim="${g}" type="number" min="0" step="0.01" inputmode="decimal" value="${cap[g]}" required></label>`).join("") + `</div><button class="go">Save limits</button>`;
-  const cats = [...new Set([...allTx().map(t => t.c), ...Object.keys(read("rules", {}))])].sort(); $("rules").hidden = !cats.length;
-  $("rules").innerHTML = `<h2>Where Emma's categories go</h2>` + cats.map(c => `<div class="row sp"><span>${esc(c)}</span>${sorter(c)}</div>`).join("");
+  $("limsum").textContent = pounds(total(cap)); $("limits").innerHTML = `<p class="sm mute">Changes start this month. Earlier months keep the limit they had.</p><div class="two">` + Object.keys(cap).map(g => `<label class="sm">${g}<input id="lim-${g}" data-lim="${g}" type="number" min="0" step="0.01" inputmode="decimal" value="${cap[g]}" required></label>`).join("") + `</div><button class="go">Save limits</button>`;
+  const cats = [...new Set([...allTx().map(t => t.c), ...Object.keys(read("rules", {}))])].sort(); $("rulefold").hidden = !cats.length; $("rulesum").textContent = cats.length;
+  $("rules").innerHTML = cats.map(c => `<div class="row sp"><span>${esc(c)}</span>${sorter(c)}</div>`).join("");
 }
 
 function menu() {
@@ -1009,13 +1041,13 @@ function drawSystem(t) {
   const c = $("planets"), W = c.clientWidth, H = c.clientHeight, d = Math.min(devicePixelRatio || 1, 2); if (!W) return; if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) { c.width = W * d; c.height = H * d; }
   if (!calm.matches) orbits.t += Math.min(t - orbits.last, 100) / 1000; orbits.last = t;
   const x = c.getContext("2d"), css = getComputedStyle(document.documentElement), ink = css.getPropertyValue("--ink").trim(), hot = css.getPropertyValue("--go").trim(), paid = read("debts", {}), rest = o => Math.max(o.owed - Math.min(paid[o.id] || 0, o.owed), 0), cx = W / 2, cy = H / 2, slim = Math.min(W / 358, 1.25);
-  x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, W, H);
+  x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, W, H); const words = (text, X, Y) => { x.shadowColor = css.getPropertyValue("--bg").trim(); x.shadowBlur = 6 * d; x.fillText(text, X, Y); x.fillText(text, X, Y); x.shadowBlur = 0; };
   const dates = [...new Set(all.map(o => o.on))].sort(), rings = dates.map((_, i) => { const f = dates.length > 1 ? .56 + .44 * i / (dates.length - 1) : .8; return { rx: Math.min(W / 2 - 26, 210) * f, ry: (H / 2 - 34) * f }; });
   const bodies = []; dates.forEach((on, i) => {
     const set = all.filter(o => o.on === on), size = o => (5.2 + Math.sqrt(o.owed) * .48) * slim, span = set.reduce((s, o) => s + size(o) + 7, 0); let at = 0;
     for (const o of set) { at += (size(o) + 7) / 2; const a = at / span * 2 * Math.PI + orbits.t * (.075 - .03 * i) + i * 2.1; at += (size(o) + 7) / 2; bodies.push({ o, a, r: size(o), X: cx + rings[i].rx * Math.cos(a), Y: cy + rings[i].ry * Math.sin(a), z: Math.sin(a), left: rest(o) }); }
     x.strokeStyle = ink; x.globalAlpha = .2; x.setLineDash([2, 5]); x.beginPath(); x.ellipse(cx, cy, rings[i].rx, rings[i].ry, 0, 0, 7); x.stroke(); x.setLineDash([]);
-    x.globalAlpha = .75; x.fillStyle = ink; x.font = `600 11px ${css.getPropertyValue("--font")}, sans-serif`; x.textAlign = "center"; x.fillText(nice(on), cx, cy - rings[i].ry - 7);
+    x.globalAlpha = .75; x.fillStyle = ink; x.font = `600 11px ${css.getPropertyValue("--font")}, sans-serif`; x.textAlign = "center"; words(nice(on), cx, cy - rings[i].ry - 7);
   });
   const open = all.filter(o => rest(o) > .004).sort((a, b) => a.by < b.by ? -1 : 1)[0], wait = open ? gap(today(), open.by) : 0, beat = 1 + .03 * Math.sin(orbits.t * 1.6), R = 37 * slim;
   const sun = x.createRadialGradient(cx, cy, R * .4, cx, cy, R * 2.3 * beat); sun.addColorStop(0, "#ffb14a"); sun.addColorStop(.26, "#ff7a2ecc"); sun.addColorStop(.5, "#ff4d1f3a"); sun.addColorStop(1, "#ff4d1f00");
@@ -1029,17 +1061,17 @@ function drawSystem(t) {
     x.globalAlpha = 1; x.save(); x.translate(b.X, b.Y); x.rotate(turn); x.drawImage(planetSkin(b.o.id, Math.max(Math.round(b.r * 2.1 * d), 8)), -r, -r, r * 2, r * 2); x.restore();
     const done = 1 - b.left / b.o.owed; if (done > .001) { x.strokeStyle = hot; x.lineWidth = 2; x.beginPath(); x.arc(b.X, b.Y, r + 4, -Math.PI / 2, -Math.PI / 2 + done * 2 * Math.PI); x.stroke(); x.lineWidth = 1; }
     if (openDebt === b.o.id) { x.strokeStyle = ink; x.lineWidth = 1.5; x.beginPath(); x.arc(b.X, b.Y, r + 7, 0, 7); x.stroke(); x.lineWidth = 1; }
-    if (label.includes(b.o.id) || openDebt === b.o.id) { x.fillStyle = ink; x.globalAlpha = .95; x.font = `600 11.5px ${css.getPropertyValue("--font")}, sans-serif`; const text = b.o.name.split(/[ ,]/)[0] + " " + pounds(Math.round(b.left)), w = x.measureText(text).width / 2 + 4; x.fillText(text, Math.min(Math.max(b.X, w), W - w), b.Y + r + 15); }
+    if (label.includes(b.o.id) || openDebt === b.o.id) { x.fillStyle = ink; x.globalAlpha = .95; x.font = `600 11.5px ${css.getPropertyValue("--font")}, sans-serif`; const text = b.o.name.split(/[ ,]/)[0] + " " + pounds(Math.round(b.left)), w = x.measureText(text).width / 2 + 4; words(text, Math.min(Math.max(b.X, w), W - w), b.Y + r + 15); }
   }
   if (!lit) star(); orbits.list = bodies; if (!calm.matches) orbits.raf = requestAnimationFrame(drawSystem);
 }
 function system() {
-  const all = debts(), left = all.filter(o => (read("debts", {})[o.id] || 0) < o.owed - .004); $("orbsay").textContent = left.length ? "Bigger means more owed. The middle counts down to your next deadline. Tap one to open it." : "Every one is cleared.";
+  const all = debts(), left = all.filter(o => (read("debts", {})[o.id] || 0) < o.owed - .004);
   $("planets").setAttribute("aria-label", `${left.length} of ${all.length} debts still to clear. The list has the details.`); if (!orbits.raf) orbits.raf = requestAnimationFrame(drawSystem);
 }
 $("planets").onclick = e => {
   const r = $("planets").getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, b = orbits.list.map(b => ({ b, far: Math.hypot(b.X - x, b.Y - y) })).filter(o => o.far < o.b.hit + 6).sort((p, q) => p.far - q.far)[0]; if (!b) return;
-  openDebt = b.b.o.id; draw(); document.querySelector(`[data-debt="${CSS.escape(openDebt)}"]`)?.scrollIntoView({ block: "center", behavior: calm.matches ? "auto" : "smooth" });
+  openDebt = b.b.o.id; folds[b.b.o.on] = true; draw(); document.querySelector(`[data-debt="${CSS.escape(openDebt)}"]`)?.scrollIntoView({ block: "center", behavior: calm.matches ? "auto" : "smooth" });
 };
 document.addEventListener("visibilitychange", () => document.hidden || tab !== "debts" || system());
 
@@ -1096,7 +1128,7 @@ addEventListener("pointermove", e => { if (e.pointerType !== "mouse") return; le
 document.body.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return; const s = b.dataset;
   if (s.look) { write("look", s.look); setLook(s.look); $("pick").querySelector("[aria-pressed=true]").focus(); }
-  else if (s.go) { tab = s.go; draw(); $(s.go === "data" ? "limits" : "scroll").scrollIntoView({ block: "center" }); }
+  else if (s.go) { tab = s.go; if (s.go === "data") $("limfold").open = true; draw(); $(s.go === "data" ? "limits" : "scroll").scrollIntoView({ block: "center" }); }
   else if (s.tab) go(s.tab);
   else if (s.cat) { cat = s.cat; document.querySelectorAll("[data-cat]").forEach(x => x.setAttribute("aria-pressed", x.dataset.cat === cat)); drawDial(); }
   else if (s.del) { const was = read("manual", []); write("manual", was.filter(x => String(x.id) !== s.del)); draw(); toast("Removed", undo("manual", was)); }
@@ -1106,6 +1138,7 @@ document.body.addEventListener("click", e => {
   else if (s.debt) { openDebt = openDebt === s.debt ? "" : s.debt; draw(); }
   else if (s.full) { const d = debts().find(x => x.id === s.full); setPaid(d, (read("debts", {})[d.id] || 0) >= d.owed - .004 ? 0 : d.owed); }
   else if (s.day) { calDay = calDay === s.day ? "" : s.day; drawCal(monthData(view)); document.querySelector(`[data-day="${s.day}"]`)?.focus({ preventScroll: true }); }
+  else if (s.seg) { seg = s.seg; drawTrends(monthData(view)); enter(0); document.querySelector(`[data-seg="${seg}"]`)?.focus({ preventScroll: true }); }
   else if (s.month) { view = s.month; draw(); }
   else if (s.nosub || b.id === "allsubs") { const was = read("subs", {}); write("subs", s.nosub ? { ...was, [s.nosub]: false } : {}); draw(); toast(s.nosub ? "Removed from this list" : "Showing everything", undo("subs", was)); }
   else if (s.goal) { openGoal = openGoal === s.goal ? "" : s.goal; drawGoals(); }
@@ -1120,7 +1153,7 @@ document.body.addEventListener("submit", e => {
   if (goal) { const g = goals[goal], v = Math.max(round(Number($("saved").value) || 0), 0), hit = v >= g.target && g.saved < g.target; write("goals", { ...goals, [goal]: { ...g, saved: v } }); openGoal = ""; drawGoals(); if (hit) { const at = middle(document.querySelector(`[data-goal="${CSS.escape(goal)}"]`)); play(flash(at, "#fff", 90), burst(at, ["#fff", "#ffd08a", tint("go")], 80, 200, 1500)); } return toast(hit ? "You did it" : "Saved", undo("goals", goals)); }
   if (e.target.id === "addgoal") {
     const name = $("gname").value.trim(), target = round(Number($("gcost").value) || 0); if (!name || !(target > 0)) return toast("Give it a name and an amount");
-    const id = "g" + Date.now(); write("goals", { ...goals, [id]: { name, target, by: $("gby").value, saved: 0 } }); e.target.reset(); document.activeElement.blur(); drawGoals(); return toast("Goal added", undo("goals", goals));
+    const id = "g" + Date.now(); write("goals", { ...goals, [id]: { name, target, by: $("gby").value, saved: 0 } }); e.target.reset(); document.activeElement.blur(); $("gfold").open = false; drawGoals(); return toast("Goal added", undo("goals", goals));
   }
   if (e.target.id === "limits") {
     const next = Object.fromEntries([...document.querySelectorAll("[data-lim]")].map(i => [i.dataset.lim, Math.max(round(Number(i.value) || 0), 0)])), was = read("limits", {});
@@ -1199,7 +1232,7 @@ $("restore").onclick = () => {
 };
 let drawnOn = today();
 document.addEventListener("visibilitychange", () => { if (!document.hidden && today() !== drawnOn) { if (view === drawnOn.slice(0, 7)) view = thisMonth(); drawnOn = today(); draw(); } });
-const sizes = new ResizeObserver(() => tab === "trends" ? drawLine(monthData(view)) : tab === "plan" && drawFlow()); sizes.observe($("t-trends")); sizes.observe($("t-plan"));
+const sizes = new ResizeObserver(() => tab === "trends" ? !$("pace").hidden && drawLine(monthData(view)) : tab === "plan" && drawFlow()); sizes.observe($("t-trends")); sizes.observe($("t-plan"));
 
 /* sync: changes wait in "waiting", go up when online, then newer rows come down. */
 const clean = () => { for (const k in memory) delete memory[k]; };
