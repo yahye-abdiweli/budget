@@ -33,6 +33,7 @@
 :root[data-tab=spend] { --go: #ff8ac2; --l1: #6b1748; --l2: #3a1a78 }
 :root[data-tab=bills] { --go: #ffbe4d; --l1: #6e4306; --l2: #5a1b16 }
 :root[data-tab=debts] { --go: #ff7a6b; --l1: #7a1c14; --l2: #43166b }
+:root[data-tab=plan] { --go: #7fe0a0; --l1: #14603c; --l2: #1b3f7a }
 :root[data-tab=trends] { --go: #7db4ff; --l1: #123f86; --l2: #0b5560 }
 /* looks: Aurora is the set above, the rest change its values */
 :root[data-look=ember] { --bg: #060607; --ink: #f7f5f4; --mute: #c0bbba; --solid: #1a1615; --glass: #120b0b }
@@ -55,6 +56,7 @@
 :root:is([data-look=sky], [data-look=paper])[data-tab=bills] { --go: #a8590a }
 :root:is([data-look=sky], [data-look=paper])[data-tab=debts] { --go: #b3311c }
 :root:is([data-look=sky], [data-look=paper])[data-tab=trends] { --go: #1d6fa5 }
+:root:is([data-look=sky], [data-look=paper])[data-tab=plan] { --go: #22794a }
 * { box-sizing: border-box; min-width: 0 }
 [hidden] { display: none !important }
 html, body { height: 100% }
@@ -115,6 +117,11 @@ nav button { background: none; color: var(--mute); padding: 0 14px; min-height: 
 #auth form { position: relative; width: min(420px, calc(100% - 32px)); margin: 24px 0 } #auth label { display: grid; gap: 6px; font-size: 14px }
 #planets { display: block; width: 100%; height: 330px; cursor: pointer; touch-action: pan-y }
 .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; text-align: center } .cal button { position: relative; padding: 0; min-height: 0; aspect-ratio: 1; border-radius: 14px; background: none; font-size: 13px; display: grid; place-items: center; box-shadow: inset 0 0 0 1px var(--line) } .cal button::before { content: ""; position: absolute; width: calc(var(--v) * 100%); aspect-ratio: 1; border-radius: 50%; background: color-mix(in srgb, var(--go) 62%, transparent); box-shadow: 0 0 calc(var(--v) * 16px) color-mix(in srgb, var(--go) 50%, transparent) } .cal span { position: relative } .cal .off { opacity: .38 } .cal [aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--ink) } .cal .now { box-shadow: inset 0 0 0 2px var(--go) }
+@media (max-width: 420px) { nav button { padding: 0 11px } }
+#flow { display: block; width: 100%; height: 200px } #flow text { font-size: 13px; fill: var(--mute) }
+input[type=range] { appearance: none; -webkit-appearance: none; padding: 0; border: 0; min-height: 44px; background: none; cursor: pointer; touch-action: pan-y } input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 8px; background: linear-gradient(90deg, var(--go) var(--at, 50%), color-mix(in srgb, var(--ink) 16%, transparent) 0) } input[type=range]::-moz-range-track { height: 8px; border-radius: 8px; background: linear-gradient(90deg, var(--go) var(--at, 50%), color-mix(in srgb, var(--ink) 16%, transparent) 0) }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -10px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 5px color-mix(in srgb, var(--go) 40%, transparent) } input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 5px color-mix(in srgb, var(--go) 40%, transparent) }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px } .two label { display: grid; gap: 6px }
 /* deep space: a nebula and stars behind everything, and a black hole inside the dial */
 #sky #scene { inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .8s }
 #sky canvas { position: absolute; inset: -8%; width: 116%; height: 116%; transition: translate .9s cubic-bezier(.2, .8, .3, 1) } #comet { position: absolute; width: 150px; height: 2px; border-radius: 2px; opacity: 0; background: linear-gradient(90deg, transparent, #ffd9b8 70%, #fff); box-shadow: 0 0 10px #ffb27a66 }
@@ -160,10 +167,17 @@ nav button { background: none; color: var(--mute); padding: 0 14px; min-height: 
       <div class="col"><div class="card lit" id="unsorted"></div><div class="tiles" id="tiles"></div><div class="card" id="left-out"></div></div>
       <div class="col"><div class="card"><div class="row sp"><h2 id="txh"></h2><button id="txall">Show all</button></div><input id="find" type="search" placeholder="Search shops" aria-label="Search shops"><div class="list" id="tx" style="padding:0;display:grid"></div></div></div>
     </section>
-    <section class="page" id="t-bills"><div class="card lit" id="bhead"></div><div class="card list" id="bills"></div></section>
+    <section class="page" id="t-bills"><div class="col"><div class="card lit" id="bhead"></div><div class="card list" id="bills"></div></div><div class="col"><div class="card" id="subs"></div>
+      <div class="card" id="dates"><h2>Get reminded</h2><p class="sm mute">Puts your bill dates and debt deadlines in your calendar, with an alert at 9am the day before. Do it again after anything changes.</p><button type="button" id="ics">Add dates to my calendar</button></div></div></section>
     <section class="page" id="t-debts"><div class="col"><div class="col" id="dhead"></div><div class="card" id="system"><div><h2>Your debts in orbit</h2><p class="sm mute" id="orbsay"></p></div><canvas id="planets" role="img"></canvas></div><div class="card"><p class="sm mute" id="dnote"></p></div></div><div class="col" id="debts"></div></section>
+    <section class="page" id="t-plan"><div class="card lit" id="lasts"><div><h2 id="lsay"></h2><p class="sm mute" id="lsub"></p></div><svg id="flow" role="img" aria-label="Money left over time"></svg>
+        <label class="sm"><span class="row sp"><span>Spending a month</span><b class="amt" id="rout"></b></span><input type="range" id="rate" min="100" max="1200" step="5"></label>
+        <label class="sm"><span class="row sp"><span>Extra income a month</span><b class="amt" id="eout"></b></span><input type="range" id="extra" min="0" max="800" step="5" value="0"></label>
+        <p id="lmax"></p><div class="row wrap"><button type="button" id="fit"></button><button type="button" id="usual"></button></div><p class="sm mute" id="lnote"></p></div>
+      <div class="col"><div class="card list" id="goals"></div>
+      <form class="card" id="addgoal"><h2>Save for something</h2><label class="sm">What for<input id="gname" maxlength="40" required></label><div class="two"><label class="sm">How much, £<input id="gcost" type="number" min="1" max="1000000" step="0.01" inputmode="decimal" required></label><label class="sm">By<select id="gby"></select></label></div><button class="go">Add goal</button></form></div></section>
     <section class="page" id="t-trends">
-      <div class="col"><div class="card lit" id="check"></div><div class="card" id="cal"></div></div>
+      <div class="col"><div class="card lit" id="check"></div><div class="card" id="diff"></div><div class="card" id="cal"></div></div>
       <div class="col"><div class="card"><h2>Last 6 months</h2><div class="chart" id="chart"></div><p class="sm mute" id="chartsay"></p></div>
       <div class="card"><h2 id="linesay"></h2><svg id="line" role="img" aria-label="Spending through the month, not counting bills"></svg><p class="sm mute" id="linekey"></p></div></div>
       <div class="card list wide" id="shops"></div>
@@ -202,7 +216,8 @@ const style = {
    limits { category: pounds }
    bills  [{ name, day, from: first day it can be paid, find: text to look for in the export, since, until: months, cost: [[from month, pounds], ...] }]
    debts  [{ id, name, what, owed, on: pay on, by: deadline, bill: also in Bills }]
-   debtDates [[date, heading], ...], debtSay, debtNote, pot { amount, from, until, name } */
+   debtDates [[date, heading], ...], debtSay, debtNote, pot { amount, from, until: last month it has to cover, name, in: [[date, pounds], ...] }
+   Also synced: goals { id: { name, target, by: month, saved } } and subs { shop: false when it isn't a subscription } */
 const plan = () => read("plan", {});
 const debts = () => plan().debts || [];
 function billsFor(month) {
@@ -234,7 +249,7 @@ const TICK = `<span class="tick">${icon("M5 13l5 5 9-11")}</span>`;
 
 /* storage: saved on this device first, under names that start with "budget:", then synced.
    "months" is the oldest format and still loads. */
-const KEYS = ["months", "manual", "ticks", "tx", "rules", "refunds", "debts", "limits", "plan"], ALL = [...KEYS, "look"];
+const KEYS = ["months", "manual", "ticks", "tx", "rules", "refunds", "debts", "limits", "plan", "goals", "subs"], ALL = [...KEYS, "look"];
 const memory = {}, blank = k => k === "manual" ? [] : k === "look" ? "" : {};
 function mem(k, v) {
   if (v === undefined) { try { return JSON.parse(localStorage.getItem("budget:" + k)); } catch { return null; } }
@@ -255,7 +270,7 @@ function undo(k, was) {
 const isO = v => !!v && typeof v === "object" && !Array.isArray(v);
 const sorted = v => Array.isArray(v) ? v.map(sorted) : isO(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sorted(v[k])])) : v;
 const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
-const PATH = /^(months|manual|ticks|rules|refunds|debts|limits|settings|plan|tx\/\d{4}-\d\d)$/;
+const PATH = /^(months|manual|ticks|rules|refunds|debts|limits|settings|plan|goals|subs|tx\/\d{4}-\d\d)$/;
 const keyOf = path => path.startsWith("tx/") ? "tx" : path === "settings" ? "look" : path;
 function toDocs(k, v) {
   if (k === "tx") return Object.fromEntries(Object.entries(v).map(([m, rows]) => ["tx/" + m, Object.fromEntries(rows.map(t => [t.k, t]))]));
@@ -437,7 +452,7 @@ function toast(text, undo) {
 }
 
 /* state */
-const TABS = [["now", "Now", "M12 21a9 9 0 1 1 9-9M12 12l5-5"], ["spend", "Spend", "M4 7h16M4 12h10M4 17h6"], ["bills", "Bills", style.Bills[1]], ["debts", "Debts", "M4 6l6 6 4-4 6 7M20 10v5h-5"], ["trends", "Trends", "M5 20v-7M12 20V4M19 20v-10"]];
+const TABS = [["now", "Now", "M12 21a9 9 0 1 1 9-9M12 12l5-5"], ["spend", "Spend", "M4 7h16M4 12h10M4 17h6"], ["bills", "Bills", style.Bills[1]], ["debts", "Debts", "M4 6l6 6 4-4 6 7M20 10v5h-5"], ["plan", "Plan", "M6 21V4M6 5h11l-2 4 2 4H6"], ["trends", "Trends", "M5 20v-7M12 20V4M19 20v-10"]];
 let tab = "now", view = thisMonth(), cat = "Takeaways", filter = "", openDebt = "", shown = 60;
 const cost = () => Math.max(0, round(Number($("cost").value) || 0));
 
@@ -577,6 +592,7 @@ function drawBills(data) {
   const wait = next && day && day < 99 ? next[2] - day : null;
   $("bhead").innerHTML = `<div><p class="num big">${money(due)}</p><p class="mute">${due ? "still to pay, or not ticked" : list.length ? "All paid" : "No bills this month"}</p></div><div id="strip" aria-hidden="true">${strip}</div>` + (next && day < 99 ? `<p>Next: <b>${esc(next[0])}</b>, ${money(next[1])} ${wait === null ? "on " + nice(view + "-" + pad(next[2])) : wait === 0 ? "today" : wait === 1 ? "tomorrow" : "in " + wait + " days"}</p>` : "") + (total > limits.Bills ? `<p class="hot sm">These come to ${money(total)}, over your ${money(limits.Bills)} bills budget.</p>` : "");
   $("bills").innerHTML = list.map(b => `<button type="button" class="line ${b.done ? "done" : ""}" data-bill="${esc(b.k)}" aria-pressed="${b.done}">${TICK}<span class="grow">${esc(b.name)}<br><span class="sm ${!b.done && b.day < day ? "hot" : "mute"}">${!b.done && b.day < day ? "Was due" : b.from ? "Direct debit" : "Due"} ${nice(view + "-" + pad(b.day))}${b.from && !b.done && b.day >= day ? (day >= b.from && day < 99 ? ", can be paid now" : ", can be paid from " + nice(view + "-" + pad(b.from))) : ""}</span></span><span class="amt">${money(b.cost)}</span></button>`).join("") + `<p class="sm mute">Ticks don't change what's left. An import ticks bills it can see.</p>`;
+  drawSubs(); $("dates").hidden = !(plan().bills || []).length && !debts().length;
   if (!list.length) $("bills").innerHTML = `<p class="mute">No bills listed. They appear here once they're in your account's plan.</p>`;
 }
 
@@ -601,7 +617,7 @@ function drawTrends(data) {
   const months = [-5, -4, -3, -2, -1, 0].map(i => shift(view, i)), sums = months.map(m => { const d = monthData(m); return d.known ? d.used : null; }), caps = months.map(m => total(limitsFor(m))), over = sums.filter((x, i) => x !== null && x > caps[i]).length, top = Math.max(...caps.map(c => c * 1.15), ...sums.map(x => x || 0)), known = sums.filter(x => x !== null);
   $("chart").innerHTML = months.map((m, i) => `<button type="button" data-month="${m}" ${m === view ? "aria-current='true'" : ""}><span>${sums[i] === null ? "–" : "£" + Math.round(sums[i])}</span><span class="pill ${sums[i] > caps[i] ? "over" : ""}"><i style="height:${Math.max(sums[i] || 0, 0) / top * 100}%"></i><em style="bottom:${caps[i] / top * 100}%"></em></span><span>${nice(m + "-01", { month: "short" })}</span></button>`).join("");
   $("chartsay").textContent = known.length ? `Dashed line: that month's limit. ${over} of ${plural(known.length, "month")} went over.` : `Dashed line: your ${pounds(BUDGET)} limit. Import from Emma to fill this in.`;
-  drawCheck(); drawCal(data); drawLine(data);
+  drawCheck(); drawDiff(data); drawCal(data); drawLine(data);
   const shops = {}; for (const t of data.rows) if (t.w && t.w !== "Added by hand" && t.g !== "Bills") shops[t.w] = (shops[t.w] || 0) + t.a;
   const best = Object.entries(shops).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 6);
   $("shops").hidden = !best.length;
@@ -623,6 +639,114 @@ function drawCheck() {
     <div><span class="num big">${money(mean)}</span> <span class="mute">a month on average</span></div>` +
     by.map(x => `<div class="col" style="gap:6px;--c:${style[x.g][0]}"><div class="row sp sm"><span>${x.g}</span><span class="${x.avg > x.cap ? "hot" : "mute"}">${money(x.avg)} ${x.g === "Unsorted" ? "with no category" : "of " + pounds(x.cap)}</span></div><div class="bar" style="position:relative"><i style="width:${Math.max(x.avg, 0) / top * 100}%"></i><em style="position:absolute;top:0;bottom:0;width:2px;background:var(--ink);left:calc(${x.cap / top * 100}% - 2px)"></em></div></div>`).join("") +
     (pot && now < pot.until && mean > 0 ? `<p class="sm">At this average, ${esc(pot.name)} would last until about <b>${nice(ends, { month: "long", year: "numeric" })}</b> with no other income.</p>` : "") + `<button type="button" data-go="data">Change limits</button>`;
+}
+/* what changed: this month against the same days of the month before */
+function drawDiff(data) {
+  const box = $("diff"), prev = shift(view, -1), was = monthData(prev), days = allTx().map(t => t.d).sort(), last = days.filter(d => d.startsWith(view)).at(-1);
+  box.hidden = !(data.detail && was.detail && last && days[0] <= prev + "-05"); if (box.hidden) return;
+  const to = view < thisMonth() && +last.slice(8) >= lastDay(view) - 4 ? 31 : +last.slice(8), sum = d => { const out = {}; for (const t of d.rows) if (t.g !== "Bills" && !String(t.k).startsWith("m") && +t.d.slice(8) <= to) { out[t.g] = (out[t.g] || 0) + t.a; out["@" + t.w] = (out["@" + t.w] || 0) + t.a; } return out; };
+  const a = sum(was), b = sum(data), all = [...new Set([...Object.keys(a), ...Object.keys(b)])].map(k => ({ k, d: round((b[k] || 0) - (a[k] || 0)), was: a[k] || 0, now: b[k] || 0 })), cats = all.filter(x => x.k[0] !== "@" && Math.abs(x.d) >= 1).sort((x, y) => Math.abs(y.d) - Math.abs(x.d)), net = round(cats.length ? all.filter(x => x.k[0] !== "@").reduce((x, y) => x + y.d, 0) : 0);
+  const shop = all.filter(x => x.k.length > 1 && x.k[0] === "@" && x.d >= 5).sort((x, y) => y.d - x.d)[0], month = nice(prev + "-01", { month: "long" });
+  box.innerHTML = `<div><h2>${Math.abs(net) < 1 ? "About the same as " + month : `${money(Math.abs(net))} ${net > 0 ? "more" : "less"} than ${month}`}</h2><p class="sm mute">${to === 31 ? "Whole month against whole month" : `Up to the ${to}${[, "st", "nd", "rd"][to % 100 > 10 && to % 100 < 14 ? 0 : to % 10] || "th"} of each month`}, bills aside.</p></div>` +
+    cats.slice(0, 4).map(x => `<div class="row sp" style="color:${style[x.k][0]}">${icon(style[x.k][1])}<span class="grow" style="flex:1;color:var(--ink)">${x.k}<br><span class="sm mute">${money(x.was)} then, ${money(x.now)} now</span></span><b class="amt" style="color:${x.d > 0 ? "var(--hot)" : "var(--ink)"}">${x.d > 0 ? "+" : "-"}${money(Math.abs(x.d))}</b></div>`).join("") + (shop ? `<p class="sm">Biggest rise: <b>${esc(shop.k.slice(1).split(" · ")[0])}</b>, up ${money(shop.d)}.</p>` : "");
+}
+
+/* subscriptions: payments to one shop, about a month apart, for the same amount or with a price change.
+   A payment of exactly the same amount may come early or late, because failed payments get retried. */
+function subscriptions() {
+  const by = {}, rows = allTx(), newest = rows.reduce((x, t) => t.d > x ? t.d : x, ""), out = [], said = read("subs", {});
+  for (const t of rows) if (t.a > 0 && t.w && groupOf(t.c) !== "Ignore") (by[t.w.toLowerCase()] ||= []).push(t);
+  for (const who in by) {
+    if (said[who] === false) continue; const set = by[who].sort((a, b) => a.d < b.d ? 1 : -1), used = new Set();
+    for (const end of set) {
+      if (used.has(end) || gap(end.d, newest) > 40) continue; const run = [end];
+      for (;;) {
+        const at = run.at(-1), next = set.filter(t => { const g = gap(t.d, at.d), equal = Math.abs(t.a - at.a) < .005; return !used.has(t) && !run.includes(t) && g >= (equal ? 23 : 26) && g <= (equal ? groupOf(t.c) === "Bills" ? 50 : 38 : 35) && Math.abs(t.a - at.a) <= at.a * .35; }).sort((a, b) => Math.abs(a.a - at.a) - Math.abs(b.a - at.a))[0];
+        if (!next) break; run.push(next);
+      }
+      const steps = run.slice(1).filter((t, i) => Math.abs(t.a - run[i].a) > .02).length;
+      if (run.length < (groupOf(end.c) === "Bills" ? 2 : 3) || steps > (run.length > 2 ? Math.floor((run.length - 1) / 2) : 0)) continue;
+      run.forEach(t => used.add(t)); const i = run.findIndex((t, i) => i && Math.abs(t.a - run[0].a) > .02);
+      out.push({ who, name: end.w.split(" · ")[0], full: end.w, cost: end.a, last: end.d, times: run.length, was: i > 0 ? run[i].a : 0, rose: i > 0 ? run[i - 1].d : "" });
+    }
+  }
+  return out.sort((a, b) => b.cost - a.cost);
+}
+function drawSubs() {
+  const box = $("subs"), list = subscriptions(), hidden = Object.values(read("subs", {})).some(v => v === false), sum = list.reduce((x, s) => x + s.cost, 0);
+  const months = Object.keys(read("tx", {})).length;
+  box.innerHTML = `<div><h2>${list.length ? `${plural(list.length, "repeat payment")}, ${money(sum)} a month` : "Subscription finder"}</h2><p class="sm mute">${list.length ? `That's ${money(sum * 12)} a year. Found by looking for the same payment every month.` : months < 2 ? "Finds payments that come out every month, including ones you forgot. It needs at least two months from Emma, and three works better." : "No payment repeats every month in what you've imported."}</p></div>` +
+    list.map(s => { const bill = billsFor(s.last.slice(0, 7)).find(b => b[3].test(s.full)), off = bill && Math.abs(bill[1] - s.cost) > .02; return `<div class="row sp"><span style="flex:1">${esc(s.name)}<br><span class="sm mute">${money(s.cost * 12)} a year, last paid ${nice(s.last)}</span>${s.was ? `<br><span class="sm ${s.cost > s.was ? "hot" : "mute"}">${s.cost > s.was ? "Went up" : "Went down"} from ${money(s.was)} on ${nice(s.rose)}</span>` : ""}${off ? `<br><span class="sm hot">Your bills list says ${money(bill[1])}</span>` : ""}${bill ? "" : `<br><span class="sm hot">Not in your bills list</span>`}</span><span class="amt">${money(s.cost)}</span><button type="button" data-nosub="${esc(s.who)}" aria-label="${esc(s.name)} isn't a subscription" style="padding:8px 14px">✕</button></div>`; }).join("") + (hidden ? `<button type="button" id="allsubs">Show the ones I removed</button>` : "");
+}
+
+/* dates for the phone's calendar. Each has a fixed id, so most calendars update it instead of adding a copy. */
+function calendar() {
+  const events = [], t = today(), paid = read("debts", {}), rest = d => round(d.owed - Math.min(paid[d.id] || 0, d.owed)), ticks = read("ticks", {});
+  for (let i = 0; i < 6; i++) { const m = shift(thisMonth(), i), seen = monthData(m).paid; for (const b of billsFor(m)) { const d = m + "-" + pad(b[2]), k = m + " " + b[0]; if (d >= t && !(k in ticks ? ticks[k] : seen[b[0]])) events.push([d, `Bill: ${b[0]}, ${money(b[1])}`, "", "bill-" + k]); } }
+  const open = debts().filter(d => rest(d) > .004), list = set => set.map(d => `${d.name}: ${money(rest(d))}`).join("\n");
+  for (const on of new Set(open.map(d => d.on))) { const set = open.filter(d => d.on === on); if (on >= t) events.push([on, `Pay debts: ${money(set.reduce((x, d) => x + rest(d), 0))}`, list(set), "pay-" + on]); }
+  for (const by of new Set(open.filter(d => d.by !== d.on).map(d => d.by))) { const set = open.filter(d => d.by === by && d.on !== by); if (by >= t) events.push([by, `Last day to pay: ${set.map(d => d.name).join(", ")}`, list(set), "by-" + by]); }
+  const safe = x => x.replace(/[\\;,]/g, "\\$&").replace(/\n/g, "\\n"), day = d => d.replace(/-/g, ""), stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, "");
+  const fold = line => { let out = "", n = 0; for (const c of line) { const w = new TextEncoder().encode(c).length; if (n + w > 73) { out += "\r\n "; n = 1; } out += c; n += w; } return out; };
+  return { n: events.length, text: ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Budget//EN", "CALSCALE:GREGORIAN", ...events.flatMap(([d, title, more, id]) => ["BEGIN:VEVENT", "UID:" + id.replace(/[^\w-]/g, "-") + "@budget", "DTSTAMP:" + stamp, "SEQUENCE:" + Math.floor(Date.now() / 6e4 % 2e9), "DTSTART;VALUE=DATE:" + day(d), "DTEND;VALUE=DATE:" + day(plusDays(d, 1)), "SUMMARY:" + safe(title), ...(more ? ["DESCRIPTION:" + safe(more)] : []), "TRANSP:TRANSPARENT", "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + safe(title), "TRIGGER:-PT15H", "END:VALARM", "END:VEVENT"]), "END:VCALENDAR", ""].map(fold).join("\r\n") };
+}
+$("ics").onclick = () => {
+  const c = calendar(); if (!c.n) return toast("Nothing left to remind you about");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([c.text], { type: "text/calendar" })); a.download = "budget-dates.ics"; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast(`${plural(c.n, "date")} ready. Open the file to add them.`);
+};
+
+/* plan ahead: the money still to come, spent evenly. Days the import covers use what was really spent. */
+const income = () => { const p = plan().pot; return p ? (p.in?.length ? p.in : [[p.from, p.amount]]).slice().sort((a, b) => a[0] < b[0] ? -1 : 1) : []; };
+let real = null;
+function forecast(rate, extra) {
+  const pot = plan().pot, come = income(), start = come[0][0], end = pot.until + "-" + pad(lastDay(pot.until)), out = []; let left = 0, dry = "", back = "", again = "";
+  for (let d = start; d <= end; d = plusDays(d, 1)) {
+    const n = lastDay(d.slice(0, 7)), got = come.reduce((x, c) => c[0] === d ? x + c[1] : x, 0), sure = d <= real.to;
+    left += got; if (got && dry && !back && left > 0) back = d;
+    left += sure ? -(real.by[d] || 0) : (extra - rate) / n; if (left < -.005) { if (!dry) dry = d; else if (back && !again) again = d; } out.push([d, left]);
+  }
+  return { out, dry, back, again, left: round(left), end };
+}
+function drawPlan() {
+  const pot = plan().pot, ok = !!pot && thisMonth() <= pot.until; $("lasts").hidden = !ok;
+  if (ok) {
+    const come = income(), to = allTx().reduce((x, t) => t.d > x ? t.d : x, ""); real = { to: to >= come[0][0] ? to : "", by: {} };
+    if (real.to) for (const m of Object.keys(read("tx", {}))) if (m >= come[0][0].slice(0, 7)) for (const t of monthData(m).rows) if (!String(t.k).startsWith("m")) real.by[t.d] = (real.by[t.d] || 0) + t.a;
+    if (!$("rate").dataset.set) { const v = Math.min(Math.round(total(limitsFor(thisMonth())) / 5) * 5, 1200); $("rate").value = v; $("rate").dataset.set = 1; }
+    drawFlow();
+  }
+  drawGoals();
+}
+function drawFlow() {
+  const svg = $("flow"), W = svg.clientWidth, H = 200, pot = plan().pot; if (!pot || !W || !real || $("lasts").hidden) return;
+  const rate = +$("rate").value, extra = +$("extra").value, f = forecast(rate, extra), come = income(), last = nice(f.end, { day: "numeric", month: "long" });
+  for (const [id, out, v] of [["rate", "rout", rate], ["extra", "eout", extra]]) { const r = $(id); r.style.setProperty("--at", (v - r.min) / (r.max - r.min) * 100 + "%"); $(out).textContent = pounds(v); r.setAttribute("aria-valuetext", pounds(v) + " a month"); }
+  let most = 0; if (forecast(0, extra).dry === "") { let hi = 5000; while (hi - most > 1) { const mid = (most + hi) / 2; forecast(mid, extra).dry ? hi = mid : most = mid; } } most = Math.floor(most);
+  const long = d => nice(d, { day: "numeric", month: "long" });
+  $("lsay").textContent = f.dry ? f.back ? `You'd be short from ${long(f.dry)} to ${long(f.back)}` : `Your money runs out around ${long(f.dry)}` : `Your money lasts to ${last}`; $("lsay").style.color = f.dry ? "var(--hot)" : "";
+  $("lsub").textContent = f.dry ? `${f.again ? `Then it runs out again around ${long(f.again)}. ` : ""}${money(-Math.min(...f.out.map(x => x[1])))} short at the lowest point, by ${last}.` : `${money(f.left)} left over then.`;
+  const min = Math.min(0, ...f.out.map(x => x[1])), top = Math.max(...f.out.map(x => x[1])) * 1.12, x = i => 4 + i / (f.out.length - 1) * (W - 8), y = v => 14 + (top - v) / (top - min) * (H - 40), pts = f.out.map((p, i) => x(i).toFixed(1) + " " + y(p[1]).toFixed(1)), zero = y(0).toFixed(1), at = d => f.out.findIndex(p => p[0] === d);
+  const ticks = f.out.map((p, i) => [p[0], i]).filter(p => p[0].endsWith("-01")).filter((p, i, a) => a.length <= 5 || i % 2 === 0), now = at(today());
+  svg.innerHTML = `<defs><clipPath id="above"><path d="M0 0H${W}V${zero}H0z"/></clipPath><clipPath id="below"><path d="M0 ${zero}H${W}V${H}H0z"/></clipPath></defs>` + [["above", "--go"], ["below", "--hot"]].map(([c, v]) => `<g clip-path="url(#${c})"><path d="M${pts.join("L")}L${x(f.out.length - 1)} ${zero}L${x(0)} ${zero}Z" fill="var(${v})" opacity=".2"/><path d="M${pts.join("L")}" fill="none" stroke="var(${v})" stroke-width="3" stroke-linejoin="round"/></g>`).join("") + `<path d="M4 ${zero}H${W - 4}" stroke="var(--ink)" stroke-opacity=".5"/>` +
+    come.map((c, i) => { const k = at(c[0]), px = x(k); return `<circle cx="${px}" cy="${y(f.out[k][1])}" r="4.5" fill="var(--ink)"/><text x="${Math.min(px + 8, W - 60)}" y="${Math.max(y(f.out[k][1]) - 4, 12)}" style="fill:var(--ink)">+${pounds(Math.round(c[1]))}</text>`; }).join("") + (now > 0 ? `<path d="M${x(now)} 14V${H - 26}" stroke="var(--ink)" stroke-dasharray="2 4"/>` : "") + ticks.map(([d, i]) => `<text x="${x(i)}" y="${H - 4}">${nice(d, { month: "short" })}</text>`).join("");
+  $("lmax").innerHTML = most > 0 ? `To reach ${last}, spend at most <b>${pounds(most)}</b> a month${f.dry && rate > most ? `, or earn about <b>${pounds(Math.ceil((rate - most) / 5) * 5)}</b> a month more` : ""}.` : "There isn't enough coming in to reach " + last + ".";
+  const to = Math.floor(most / 5) * 5; $("fit").hidden = to === rate || to < +$("rate").min || to > +$("rate").max; $("fit").textContent = `Try ${pounds(to)} a month`; $("fit").onclick = () => { $("rate").value = to; drawFlow(); };
+  const full = [-6, -5, -4, -3, -2, -1].map(i => shift(thisMonth(), i)).filter(wholeMonth), usual = full.length ? Math.round(full.reduce((x, m) => x + monthData(m).used, 0) / full.length / 5) * 5 : 0;
+  $("usual").hidden = !usual || usual === rate || usual < +$("rate").min || usual > +$("rate").max; $("usual").textContent = `Try your real average, ${pounds(usual)}`; $("usual").onclick = () => { $("rate").value = usual; drawFlow(); };
+  $("lnote").textContent = `Counts ${pot.name || "the money still to come"}, and assumes debts are paid on their dates.` + (real.to ? ` Uses your real spending up to ${nice(real.to)}. Set debt repayments to "Don't count" so they aren't taken off twice.` : "") + " Moving these sliders doesn't change your limits.";
+}
+for (const id of ["rate", "extra"]) $(id).oninput = drawFlow;
+const monthsTo = m => Math.max((+m.slice(0, 4) - +thisMonth().slice(0, 4)) * 12 + +m.slice(5) - +thisMonth().slice(5) + 1, 1);
+let openGoal = "";
+function drawGoals() {
+  const all = Object.entries(read("goals", {})).sort((a, b) => a[1].by < b[1].by ? -1 : 1), need = g => Math.max(g.target - g.saved, 0) / monthsTo(g.by), sum = all.reduce((x, g) => x + need(g[1]), 0);
+  $("goals").hidden = !all.length;
+  $("goals").innerHTML = `<div><h2>${sum > .004 ? `Set aside ${money(Math.ceil(sum * 100 - 1e-6) / 100)} a month` : "Goals reached"}</h2><p class="sm mute">Kept apart from your monthly limit, so it comes on top.</p></div>` + all.map(([id, g]) => {
+    const left = g.target - g.saved, done = left < .005, late = !done && g.by < thisMonth(), isOpen = openGoal === id;
+    return `<div class="col"><button type="button" class="line" data-goal="${esc(id)}" aria-expanded="${isOpen}" style="padding:0"><span class="grow">${esc(g.name)}<br><span class="sm ${late ? "hot" : "mute"}">${done ? "Reached" : late ? `${money(left)} to go, was due ${label(g.by)}` : `${money(Math.ceil(need(g) * 100 - 1e-6) / 100)} a month until ${label(g.by)}`}</span></span><span class="amt" style="text-align:right">${money(g.saved)}<br><span class="sm mute">of ${pounds(g.target)}</span></span></button><div class="bar"><i style="width:${Math.min(g.saved / g.target, 1) * 100}%"></i></div>` +
+      (isOpen ? `<form class="row" data-save="${esc(id)}"><input id="saved" type="number" min="0" max="1000000" step="0.01" inputmode="decimal" value="${g.saved || ""}" placeholder="Saved so far" aria-label="Saved so far for ${esc(g.name)}"><button>Save</button><button type="button" data-ungoal="${esc(id)}">Remove</button></form>` : "") + "</div>";
+  }).join("");
+  if (!$("gby").options.length) $("gby").innerHTML = Array.from({ length: 60 }, (_, i) => shift(thisMonth(), i + 1)).map(m => `<option value="${m}">${nice(m + "-01", { month: "short", year: "numeric" })}</option>`).join("");
 }
 let calDay = "";
 function drawCal(data) {
@@ -666,14 +790,14 @@ function menu() {
 }
 function draw() {
   useLimits(view); const data = monthData(view); document.documentElement.dataset.tab = tab; menu();
-  for (const t of ["now", "spend", "bills", "debts", "trends", "data"]) $("t-" + t).hidden = t !== tab;
-  $("title").textContent = { now: "Budget", spend: "Spending", bills: "Bills", debts: "Debts", trends: "Trends", data: "Your data" }[tab]; $("months").hidden = tab === "debts" || tab === "data";
+  for (const t of ["now", "spend", "bills", "debts", "plan", "trends", "data"]) $("t-" + t).hidden = t !== tab;
+  $("title").textContent = { now: "Budget", spend: "Spending", bills: "Bills", debts: "Debts", plan: "Plan ahead", trends: "Trends", data: "Your data" }[tab]; $("months").hidden = tab === "debts" || tab === "plan" || tab === "data";
   $("more").setAttribute("aria-pressed", tab === "data");
   const un = Object.keys(data.unsorted).length;
   $("nav").innerHTML = TABS.map(([k, n, p]) => `<button type="button" data-tab="${k}" aria-pressed="${k === tab}" aria-label="${n}${k === "spend" && un ? ", needs sorting" : ""}">${icon(p)}<span>${n}</span>${k === "spend" && un && tab !== k ? "<i style='width:8px;height:8px;border-radius:9px;background:var(--hot);margin:-14px 0 0 -10px'></i>" : ""}</button>`).join("");
   $("cats").innerHTML = Object.keys(limits).map(g => `<button type="button" data-cat="${g}" aria-pressed="${g === cat}" style="--c:${style[g][0]}"><span style="color:${style[g][0]}">${icon(style[g][1])}</span>${g}</button>`).join("");
   deepSpace(); depth(); if (tab === "debts") system();
-  ({ now: drawNow, spend: drawSpend, bills: drawBills, debts: drawDebts, trends: drawTrends, data: drawData })[tab](data);
+  ({ now: drawNow, spend: drawSpend, bills: drawBills, debts: drawDebts, plan: drawPlan, trends: drawTrends, data: drawData })[tab](data);
 }
 
 /* looks: name, font, swatch background, swatch text, browser bar colour */
@@ -981,12 +1105,21 @@ document.body.addEventListener("click", e => {
   else if (s.full) { const d = debts().find(x => x.id === s.full); setPaid(d, (read("debts", {})[d.id] || 0) >= d.owed - .004 ? 0 : d.owed); }
   else if (s.day) { calDay = calDay === s.day ? "" : s.day; drawCal(monthData(view)); document.querySelector(`[data-day="${s.day}"]`)?.focus({ preventScroll: true }); }
   else if (s.month) { view = s.month; draw(); }
+  else if (s.nosub || b.id === "allsubs") { const was = read("subs", {}); write("subs", s.nosub ? { ...was, [s.nosub]: false } : {}); draw(); toast(s.nosub ? "Removed from this list" : "Showing everything", undo("subs", was)); }
+  else if (s.goal) { openGoal = openGoal === s.goal ? "" : s.goal; drawGoals(); }
+  else if (s.ungoal) { const was = read("goals", {}), next = { ...was }; delete next[s.ungoal]; write("goals", next); drawGoals(); toast("Goal removed", undo("goals", was)); }
   else if (b.id === "moretx") { shown += 200; draw(); }
 });
 function setPaid(d, v) { const was = read("debts", {}); write("debts", { ...was, [d.id]: Math.min(Math.max(round(v), 0), d.owed) }); openDebt = ""; draw(); if (v >= d.owed - .004) { const el = document.querySelector(`[data-debt="${CSS.escape(d.id)}"] .tick`); el?.classList.add("pop"); if (el) { const at = middle(el), big = 120 + Math.min(d.owed, 1000) * .3; play(flash(at, "#ffb35c", big * .7), ripple(at, "#ffd9a8", big), ripple(at, tint("go"), big * .7, 900, 120), burst(at, ["#fff", "#ffd08a", "#ff8a4c", tint("go")], 60 + Math.round(big * .3), big, 1500)); } } toast("Saved", undo("debts", was)); }
 document.body.addEventListener("submit", e => {
   e.preventDefault(); const id = e.target.dataset.pay;
   if (id) return setPaid(debts().find(d => d.id === id), Number($("pay-" + id).value) || 0);
+  const goal = e.target.dataset.save, goals = read("goals", {});
+  if (goal) { const g = goals[goal], v = Math.max(round(Number($("saved").value) || 0), 0), hit = v >= g.target && g.saved < g.target; write("goals", { ...goals, [goal]: { ...g, saved: v } }); openGoal = ""; drawGoals(); if (hit) { const at = middle(document.querySelector(`[data-goal="${CSS.escape(goal)}"]`)); play(flash(at, "#fff", 90), burst(at, ["#fff", "#ffd08a", tint("go")], 80, 200, 1500)); } return toast(hit ? "You did it" : "Saved", undo("goals", goals)); }
+  if (e.target.id === "addgoal") {
+    const name = $("gname").value.trim(), target = round(Number($("gcost").value) || 0); if (!name || !(target > 0)) return toast("Give it a name and an amount");
+    const id = "g" + Date.now(); write("goals", { ...goals, [id]: { name, target, by: $("gby").value, saved: 0 } }); e.target.reset(); document.activeElement.blur(); drawGoals(); return toast("Goal added", undo("goals", goals));
+  }
   if (e.target.id === "limits") {
     const next = Object.fromEntries([...document.querySelectorAll("[data-lim]")].map(i => [i.dataset.lim, Math.max(round(Number(i.value) || 0), 0)])), was = read("limits", {});
     if (!total(next)) return toast("Set at least one limit above zero");
@@ -1053,7 +1186,8 @@ $("copy").onclick = async () => {
 $("restore").onclick = () => {
   let b; try { b = JSON.parse($("paste").value); } catch {}
   if (!isO(b) || b.budgetBackup !== 1 || !Array.isArray(b.manual) || KEYS.some(k => k !== "manual" && b[k] !== undefined && !isO(b[k])) || !b.manual.every(e => isO(e) && e.id && style[e.group] && e.cost > 0 && dateOf(e.date))
-    || Object.entries(b.tx || {}).some(([m, rows]) => !/^\d{4}-\d\d$/.test(m) || !Array.isArray(rows) || rows.some(t => !isO(t) || !t.k || !Number.isFinite(t.a) || !dateOf(t.d)))) return toast("That isn't a budget backup");
+    || Object.entries(b.tx || {}).some(([m, rows]) => !/^\d{4}-\d\d$/.test(m) || !Array.isArray(rows) || rows.some(t => !isO(t) || !t.k || !Number.isFinite(t.a) || !dateOf(t.d)))
+    || Object.values(b.goals || {}).some(g => !isO(g) || typeof g.name !== "string" || !(g.target > 0) || !(g.saved >= 0) || !/^\d{4}-\d\d$/.test(g.by))) return toast("That isn't a budget backup");
   const back = [];
   for (const k of KEYS) {
     if (!b[k]) continue; const was = read(k, blank(k));
@@ -1063,11 +1197,11 @@ $("restore").onclick = () => {
 };
 let drawnOn = today();
 document.addEventListener("visibilitychange", () => { if (!document.hidden && today() !== drawnOn) { if (view === drawnOn.slice(0, 7)) view = thisMonth(); drawnOn = today(); draw(); } });
-const sizes = new ResizeObserver(() => tab === "trends" && drawLine(monthData(view))); sizes.observe($("t-trends"));
+const sizes = new ResizeObserver(() => tab === "trends" ? drawLine(monthData(view)) : tab === "plan" && drawFlow()); sizes.observe($("t-trends")); sizes.observe($("t-plan"));
 
 /* sync: changes wait in "waiting", go up when online, then newer rows come down. */
 const clean = () => { for (const k in memory) delete memory[k]; };
-const TYPING = "#limits, #debts, #t-spend";
+const TYPING = "#limits, #debts, #t-spend, #t-plan";
 let late = false, syncing = false, again = false, trouble = "", syncT;
 function refresh() { // new data never wipes a box you are typing in
   if (document.activeElement?.closest(TYPING) && document.activeElement.matches("input, select")) { late = true; return; }
@@ -1198,7 +1332,7 @@ $("auth").addEventListener("close", () => { if (!mem("user")) signIn(); }); // E
 
 setLook(read("look", "aurora")); draw(); setCost(0); enter(0); replay(); if (space() && mem("user")) warp();
 if (arrived) arrive(); else if (expired) { signIn("email"); $("authsay").textContent = problem({ code: "otp_expired" }); }
-else if (mem("user")) { sync(); if (!mem("session")) toast("Please sign in again to sync"); } else signIn();
+else if (mem("user")) { if (mem("kinds") !== 2) mem("since", null); mem("kinds", 2); sync(); if (!mem("session")) toast("Please sign in again to sync"); } else signIn();
 navigator.storage?.persist?.();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 }

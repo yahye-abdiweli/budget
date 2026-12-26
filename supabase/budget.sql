@@ -2,7 +2,7 @@
 -- Each person can only ever see and change their own rows.
 create table public.budget_docs (
   user_id    uuid not null default auth.uid() references auth.users(id) on delete cascade,
-  path       text not null check (path ~ '^(months|manual|ticks|rules|refunds|debts|limits|settings|plan|tx/\d{4}-\d\d)$'),
+  path       text not null check (path ~ '^(months|manual|ticks|rules|refunds|debts|limits|settings|plan|goals|subs|tx/\d{4}-\d\d)$'),
   data       jsonb not null check (jsonb_typeof(data) = 'object' and pg_column_size(data) < 524288),
   updated_at timestamptz not null default clock_timestamp(),
   primary key (user_id, path)
