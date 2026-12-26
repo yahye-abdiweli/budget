@@ -1,7 +1,7 @@
 {
   "name": "Budget",
   "short_name": "Budget",
-  "id": "./",
+  "id": "/budget/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -1,6 +1,6 @@
 // The page comes from the internet when it answers within 2.5 seconds,
 // otherwise the saved copy is used. Only the app's own files are saved here, never your figures.
-const CACHE = 'budget-v1';
+const CACHE = 'budget-v2';
 const FILES = ['./', 'xlsx.full.min.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'config.js',
   'fonts/inter.woff2', 'fonts/jetbrains-mono.woff2', 'fonts/plus-jakarta-sans.woff2', 'fonts/space-grotesk.woff2', 'fonts/urbanist.woff2'];
 

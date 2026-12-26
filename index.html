@@ -836,24 +836,26 @@ addEventListener("storage", e => { // another tab changed something
 });
 
 /* sign in: the weight tracker's email and password. There is no sign-up here. */
-const problem = e => ({ invalid_credentials: "That didn't match. Use your weight tracker email and password.", email_not_confirmed: "Tap the link in your sign-up email first.", otp_disabled: "There's no sign-in for that email.", otp_expired: "That link has expired or was already used. Ask for a new one.", bad_link: "That isn't a sign-in link.", over_email_send_rate_limit: "An email went out recently. Check your inbox, or wait an hour." })[e?.code]
+const problem = e => ({ invalid_credentials: "That didn't match. Use your weight tracker email and password.", email_not_confirmed: "Tap the link in your sign-up email first.", otp_disabled: "There's no sign-in for that email.", refresh_token_not_found: "That was already used. Ask for a new link.", refresh_token_already_used: "That was already used. Ask for a new link.", otp_expired: "That link has expired or was already used. Ask for a new one.", bad_link: "That isn't a sign-in link.", over_email_send_rate_limit: "An email went out recently. Check your inbox, or wait an hour." })[e?.code]
   || (e?.status === 429 ? "Too many tries. Wait a few minutes." : e?.status ? `That didn't work. Try again. (${e.code || e.status})` : "Can't connect. Check your internet.");
 const installed = navigator.standalone || matchMedia("(display-mode: standalone)").matches, ios = /iP(hone|ad|od)/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
 function signIn(step = "password", email = "") {
   const d = $("auth"), again = !!mem("user");
   const body = {
     password: `<h2 id="authh">Sign in to your budget</h2><p class="sm mute">Use the same email and password as your weight tracker.</p>${ios && !installed ? `<p class="sm mute">Want it on your home screen? Tap Share, then Add to Home Screen, and sign in there instead. The two are kept separate.</p>` : ""}<label>Email<input id="ae" type="email" autocomplete="username" required></label><label>Password<input id="ap" type="password" autocomplete="current-password" required></label><button class="go">Sign in</button><button type="button" data-step="email">Email me a link instead</button>`,
-    email: `<h2 id="authh">Get a sign-in link</h2><p class="sm mute">Don't open the link when it arrives. You'll copy it and paste it here.</p><label>Email<input id="ae" type="email" autocomplete="username" required></label><button class="go">Send it</button><button type="button" data-step="password">Use my password</button>`,
-    paste: `<h2 id="authh">Check your email</h2><p class="sm mute">Press and hold the link, or right-click it, choose Copy, then paste it here. Opening it would sign you in to the weight tracker instead.</p><label>Link from the email<input id="al" autocomplete="off" autocapitalize="off" spellcheck="false" required></label><button class="go">Sign in</button><button type="button" data-step="password">Use my password</button>` }[step];
+    email: `<h2 id="authh">Get a sign-in link</h2><p class="sm mute">We'll email you a link. No password needed.</p><label>Email<input id="ae" type="email" autocomplete="username" required></label><button class="go">Send it</button><button type="button" data-step="password">Use my password</button>`,
+    paste: `<h2 id="authh">Check your email</h2><p class="sm mute">Tap the link and finish there. ${installed ? "To sign in to this app, tap <b>Copy sign-in</b> on the page it opens, then come back and paste it here." : "Nothing else is needed on this page. You can also paste a copied sign-in below."}</p><label>Paste it here<input id="al" autocomplete="off" autocapitalize="off" spellcheck="false" required></label><button class="go">Sign in</button><button type="button" data-step="password">Use my password</button>`,
+    arrived: `<h2 id="authh">Finish signing in</h2><p>This link is for <b>${esc(email)}</b>.</p><p class="sm mute">Only continue if that's you.${ios ? " If the budget is on your home screen, copy the sign-in, open it from there and paste it in. It works once, so don't share it." : ""}</p><button class="go">Sign in here</button><button type="button" id="hand">Copy sign-in for ${ios ? "the home screen app" : "an installed app"}</button>` }[step];
   d.innerHTML = `<form class="card lit" data-auth="${step}">${body}<p class="sm hot" role="alert" id="authsay"></p>${again ? `<button type="button" data-step="">Not now</button>` : ""}</form>`;
   if ($("ae")) $("ae").value = email;
+  if ($("hand")) $("hand").onclick = async () => { try { await navigator.clipboard.writeText(HAND + arrived.refresh_token); $("authsay").textContent = "Copied. Now open the app and paste it in."; } catch { $("authsay").textContent = "Your browser blocked copying. Sign in here instead."; } };
   d.querySelectorAll("[data-step]").forEach(b => b.onclick = () => b.dataset.step ? signIn(b.dataset.step, $("ae")?.value) : d.close());
   d.querySelector("form").onsubmit = async e => {
     e.preventDefault(); e.stopPropagation(); const go = d.querySelector(".go"), was = go.textContent; if (go.disabled) return;
     go.disabled = true; go.textContent = "One moment…"; $("authsay").textContent = "";
     try {
-      if (step === "email") { const to = $("ae").value.trim(); await api("/auth/v1/otp", { body: { email: to, create_user: false } }); return signIn("paste", to); }
-      const s = step === "paste" ? await api("/auth/v1/verify", { body: linkCode($("al").value) }) : await api("/auth/v1/token?grant_type=password", { body: { email: $("ae").value.trim(), password: $("ap").value } });
+      if (step === "email") { const to = $("ae").value.trim(); await api("/auth/v1/otp?redirect_to=" + encodeURIComponent(location.origin + location.pathname), { body: { email: to, create_user: false } }); return signIn("paste", to); }
+      const s = step === "arrived" ? arrived : step === "paste" ? await pasted($("al").value.trim()) : await api("/auth/v1/token?grant_type=password", { body: { email: $("ae").value.trim(), password: $("ap").value } });
       if (!s?.access_token || !s.user?.id) throw { status: 400 };
       if (mem("user") !== s.user.id) wipe();
       keep(s); mem("user", s.user.id); d.close(); d.innerHTML = ""; note("Getting your budget…"); await sync(); note("");
@@ -861,6 +863,17 @@ function signIn(step = "password", email = "") {
     } catch (err) { $("authsay") ? $("authsay").textContent = problem(err) : toast(problem(err)); } finally { go.disabled = false; go.textContent = was; }
   };
   if (!d.open) d.showModal();
+}
+const HAND = "wt-signin:"; // the weight tracker's "Copy sign-in" makes the same text, so either works here
+const pasted = text => text.startsWith(HAND) ? api("/auth/v1/token?grant_type=refresh_token", { body: { refresh_token: text.slice(HAND.length) } }) : api("/auth/v1/verify", { body: linkCode(text) });
+// opened from the email: the address carries a one-off sign-in, which is taken out of the address at once
+let arrived = null, expired = false;
+{
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.has("access_token") || h.has("error_code")) { history.replaceState(null, "", location.pathname); expired = h.has("error_code"); if (!expired) arrived = { access_token: h.get("access_token"), refresh_token: h.get("refresh_token"), expires_in: Number(h.get("expires_in")) || 3600 }; }
+}
+async function arrive() {
+  try { arrived.user = await api("/auth/v1/user", { token: arrived.access_token }); signIn("arrived", arrived.user.email); } catch { arrived = null; signIn("email"); $("authsay").textContent = problem({ code: "otp_expired" }); }
 }
 function linkCode(text) { // the link as it is in the email, or as Outlook rewrites it
   try {
@@ -872,7 +885,8 @@ function linkCode(text) { // the link as it is in the email, or as Outlook rewri
 $("auth").addEventListener("close", () => { if (!mem("user")) signIn(); }); // Escape can't skip it
 
 setLook(read("look", "aurora")); draw(); setCost(0); enter(0); replay();
-if (mem("user")) { sync(); if (!mem("session")) toast("Please sign in again to sync"); } else signIn();
+if (arrived) arrive(); else if (expired) { signIn("email"); $("authsay").textContent = problem({ code: "otp_expired" }); }
+else if (mem("user")) { sync(); if (!mem("session")) toast("Please sign in again to sync"); } else signIn();
 navigator.storage?.persist?.();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 }
