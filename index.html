@@ -161,7 +161,7 @@ nav button { background: none; color: var(--mute); padding: 0 14px; min-height: 
       <div class="col"><div class="card"><div class="row sp"><h2 id="txh"></h2><button id="txall">Show all</button></div><input id="find" type="search" placeholder="Search shops" aria-label="Search shops"><div class="list" id="tx" style="padding:0;display:grid"></div></div></div>
     </section>
     <section class="page" id="t-bills"><div class="card lit" id="bhead"></div><div class="card list" id="bills"></div></section>
-    <section class="page" id="t-debts"><div class="col"><div class="col" id="dhead"></div><div class="card" id="system"><div><h2>Your debts in orbit</h2><p class="sm mute" id="orbsay"></p></div><canvas id="planets" role="img"></canvas></div></div><div class="col" id="debts"></div></section>
+    <section class="page" id="t-debts"><div class="col"><div class="col" id="dhead"></div><div class="card" id="system"><div><h2>Your debts in orbit</h2><p class="sm mute" id="orbsay"></p></div><canvas id="planets" role="img"></canvas></div><div class="card"><p class="sm mute" id="dnote"></p></div></div><div class="col" id="debts"></div></section>
     <section class="page" id="t-trends">
       <div class="col"><div class="card lit" id="check"></div><div class="card" id="cal"></div></div>
       <div class="col"><div class="card"><h2>Last 6 months</h2><div class="chart" id="chart"></div><p class="sm mute" id="chartsay"></p></div>
@@ -585,7 +585,8 @@ function drawDebts() {
   if (!debts.length) { $("dhead").innerHTML = `<div class="card lit"><h2>No debts listed</h2><p class="sm mute">They appear here once they're in your account's plan.</p></div>`; $("debts").innerHTML = ""; return; }
   const open = debts.filter(d => of(d) < d.owed - .004), soon = open.slice().sort((a, b) => a.by < b.by ? -1 : a.by > b.by ? 1 : 0)[0], n = soon ? gap(t, soon.by) : 0;
   $("dhead").innerHTML = `<div class="card lit"><div><p class="num big">${money(owed - gone)}</p><p class="mute">${open.length ? esc(plan().debtSay || "still to clear") : "All cleared"}</p></div><div class="bar"><i style="width:${gone / owed * 100}%"></i></div><div class="row sp sm mute"><span>${money(gone)} paid</span><span>${debts.length - open.length} of ${debts.length} cleared</span></div>` +
-    (soon ? `<p>${n < 0 ? "<b class='hot'>Deadline passed</b>" : n === 0 ? "<b class='hot'>Due today</b>" : `<b>${plural(n, "day")}</b> to the next deadline`}: ${esc(soon.name)}</p>` : "") + `</div><p class="sm mute" style="padding:0 6px">Kept apart from your monthly budget. ${esc(plan().debtNote || "")}</p>`;
+    (soon ? `<p>${n < 0 ? "<b class='hot'>Deadline passed</b>" : n === 0 ? "<b class='hot'>Due today</b>" : `<b>${plural(n, "day")}</b> to the next deadline`}: ${esc(soon.name)}</p>` : "") + `</div>`;
+  $("dnote").textContent = "Kept apart from your monthly budget. " + (plan().debtNote || "");
   $("debts").innerHTML = [...new Set(debts.map(d => d.on))].sort().map(on => [on, (plan().debtDates || []).find(x => x[0] === on)?.[1] || nice(on)]).map(([on, name]) => {
     const set = debts.filter(d => d.on === on);
     return `<div class="card list"><div class="row sp"><h2>${esc(name)}<br><span class="sm mute" style="font-weight:500">Pay on ${nice(on)}</span></h2><span class="num" style="font-size:26px">${money(set.reduce((x, d) => x + d.owed - of(d), 0))}</span></div>` + set.map(d => {
