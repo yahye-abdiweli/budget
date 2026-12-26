@@ -6,7 +6,7 @@ There is no build step. The app is `index.html`, plus fonts, icons, a manifest a
 
 ## Your data
 
-Nothing personal is in this repository, and nothing personal should ever be committed to it. Everything is saved on the device and synced to a Supabase project, where the database rules limit each person to their own rows. Bills, debts and first limits are read from the `plan` row in the signed-in person's account. Its fields are described at the top of the script in `index.html`.
+Nothing personal is in this repository, and nothing personal should ever be committed to it. Everything is saved on the device and synced to a Supabase project, where the database rules limit each person to their own rows. Bills, debts, first limits and expected income are kept in the `plan` row in the signed-in person's account, and can be changed in the app. Its fields are described at the top of the script in `index.html`.
 
 ## Setting up sync
 
