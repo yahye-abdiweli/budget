@@ -110,9 +110,11 @@ svg.ic { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-wid
 #note { border-radius: 22px; background: var(--solid); box-shadow: inset 0 0 0 1px var(--line); padding: 14px 16px; display: grid; gap: 8px }
 nav { position: absolute; z-index: 4; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; gap: 2px; padding: 6px; border-radius: 99px; background: var(--solid); box-shadow: inset 0 0 0 1px var(--line), 0 18px 40px #0004 }
 nav button { background: none; color: var(--mute); padding: 0 14px; min-height: 50px; display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px } nav span { display: none } nav [aria-pressed=true] { background: var(--btn); color: var(--on) } nav [aria-pressed=true] span { display: inline }
-#toast { position: absolute; z-index: 5; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); border-radius: 99px; padding: 4px 6px 4px 18px; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 32px); min-height: 48px; animation: lit .2s } #toast button { background: color-mix(in srgb, var(--bg) 18%, transparent); padding: 6px 14px; min-height: 40px }
+#toast { position: absolute; z-index: 5; width: max-content; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); border-radius: 99px; padding: 4px 6px 4px 18px; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 32px); min-height: 48px; animation: lit .2s } #toast button { background: color-mix(in srgb, var(--bg) 18%, transparent); padding: 6px 14px; min-height: 40px }
 #auth { border: 0; padding: 0; width: 100%; height: 100%; max-width: none; max-height: none; background: var(--bg); color: var(--ink) } #auth[open] { display: grid; place-items: center } #auth::before { content: ""; position: fixed; inset: 0; background: var(--sky) }
 #auth form { position: relative; width: min(420px, calc(100% - 32px)); margin: 24px 0 } #auth label { display: grid; gap: 6px; font-size: 14px }
+#planets { display: block; width: 100%; height: 330px; cursor: pointer; touch-action: pan-y }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; text-align: center } .cal button { position: relative; padding: 0; min-height: 0; aspect-ratio: 1; border-radius: 14px; background: none; font-size: 13px; display: grid; place-items: center; box-shadow: inset 0 0 0 1px var(--line) } .cal button::before { content: ""; position: absolute; width: calc(var(--v) * 100%); aspect-ratio: 1; border-radius: 50%; background: color-mix(in srgb, var(--go) 62%, transparent); box-shadow: 0 0 calc(var(--v) * 16px) color-mix(in srgb, var(--go) 50%, transparent) } .cal span { position: relative } .cal .off { opacity: .38 } .cal [aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--ink) } .cal .now { box-shadow: inset 0 0 0 2px var(--go) }
 /* deep space: a nebula and stars behind everything, and a black hole inside the dial */
 #sky canvas { position: absolute; inset: -8%; width: 116%; height: 116%; transition: translate .9s cubic-bezier(.2, .8, .3, 1) } #comet { position: absolute; width: 150px; height: 2px; border-radius: 2px; opacity: 0; background: linear-gradient(90deg, transparent, #ffd9b8 70%, #fff); box-shadow: 0 0 10px #ffb27a66 }
 #fx { position: fixed; inset: 0; z-index: 3; width: 100%; height: 100%; pointer-events: none } #nebula { animation: drift 80s ease-in-out infinite alternate } #stars { animation: drift 120s ease-in-out infinite alternate-reverse } #sparks { animation: drift 60s ease-in-out infinite alternate-reverse, glint 5s ease-in-out infinite alternate }
@@ -158,9 +160,9 @@ nav button { background: none; color: var(--mute); padding: 0 14px; min-height: 
       <div class="col"><div class="card"><div class="row sp"><h2 id="txh"></h2><button id="txall">Show all</button></div><input id="find" type="search" placeholder="Search shops" aria-label="Search shops"><div class="list" id="tx" style="padding:0;display:grid"></div></div></div>
     </section>
     <section class="page" id="t-bills"><div class="card lit" id="bhead"></div><div class="card list" id="bills"></div></section>
-    <section class="page" id="t-debts"><div class="col" id="dhead"></div><div class="col" id="debts"></div></section>
+    <section class="page" id="t-debts"><div class="col"><div class="col" id="dhead"></div><div class="card" id="system"><div><h2>Your debts in orbit</h2><p class="sm mute" id="orbsay"></p></div><canvas id="planets" role="img"></canvas></div></div><div class="col" id="debts"></div></section>
     <section class="page" id="t-trends">
-      <div class="card lit" id="check"></div>
+      <div class="col"><div class="card lit" id="check"></div><div class="card" id="cal"></div></div>
       <div class="col"><div class="card"><h2>Last 6 months</h2><div class="chart" id="chart"></div><p class="sm mute" id="chartsay"></p></div>
       <div class="card"><h2 id="linesay"></h2><svg id="line" role="img" aria-label="Spending through the month, not counting bills"></svg><p class="sm mute" id="linekey"></p></div></div>
       <div class="card list wide" id="shops"></div>
@@ -597,7 +599,7 @@ function drawTrends(data) {
   const months = [-5, -4, -3, -2, -1, 0].map(i => shift(view, i)), sums = months.map(m => { const d = monthData(m); return d.known ? d.used : null; }), caps = months.map(m => total(limitsFor(m))), over = sums.filter((x, i) => x !== null && x > caps[i]).length, top = Math.max(...caps.map(c => c * 1.15), ...sums.map(x => x || 0)), known = sums.filter(x => x !== null);
   $("chart").innerHTML = months.map((m, i) => `<button type="button" data-month="${m}" ${m === view ? "aria-current='true'" : ""}><span>${sums[i] === null ? "–" : "£" + Math.round(sums[i])}</span><span class="pill ${sums[i] > caps[i] ? "over" : ""}"><i style="height:${Math.max(sums[i] || 0, 0) / top * 100}%"></i><em style="bottom:${caps[i] / top * 100}%"></em></span><span>${nice(m + "-01", { month: "short" })}</span></button>`).join("");
   $("chartsay").textContent = known.length ? `Dashed line: that month's limit. ${over} of ${plural(known.length, "month")} went over.` : `Dashed line: your ${pounds(BUDGET)} limit. Import from Emma to fill this in.`;
-  drawCheck(); drawLine(data);
+  drawCheck(); drawCal(data); drawLine(data);
   const shops = {}; for (const t of data.rows) if (t.w && t.w !== "Added by hand" && t.g !== "Bills") shops[t.w] = (shops[t.w] || 0) + t.a;
   const best = Object.entries(shops).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 6);
   $("shops").hidden = !best.length;
@@ -620,6 +622,17 @@ function drawCheck() {
     by.map(x => `<div class="col" style="gap:6px;--c:${style[x.g][0]}"><div class="row sp sm"><span>${x.g}</span><span class="${x.avg > x.cap ? "hot" : "mute"}">${money(x.avg)} ${x.g === "Unsorted" ? "with no category" : "of " + pounds(x.cap)}</span></div><div class="bar" style="position:relative"><i style="width:${Math.max(x.avg, 0) / top * 100}%"></i><em style="position:absolute;top:0;bottom:0;width:2px;background:var(--ink);left:calc(${x.cap / top * 100}% - 2px)"></em></div></div>`).join("") +
     (pot && now < pot.until && mean > 0 ? `<p class="sm">At this average, ${esc(pot.name)} would last until about <b>${nice(ends, { month: "long", year: "numeric" })}</b> with no other income.</p>` : "") + `<button type="button" data-go="data">Change limits</button>`;
 }
+let calDay = "";
+function drawCal(data) {
+  const box = $("cal"), n = lastDay(view), sums = {}, items = {}, seen = data.rows.reduce((x, t) => t.d > x && t.d <= today() ? t.d : x, "");
+  box.hidden = !data.rows.length; if (box.hidden) return;
+  for (const t of data.rows) if (t.g !== "Bills") { sums[t.d] = round((sums[t.d] || 0) + t.a); (items[t.d] ||= []).push(t); }
+  if (!calDay.startsWith(view)) calDay = ""; const top = Math.max(...Object.values(sums), 1), best = Object.entries(sums).sort((a, b) => b[1] - a[1])[0];
+  // a day counts as no-spend only when the import covers it
+  const from = allTx().reduce((x, t) => !x || t.d < x ? t.d : x, ""), days = Array.from({ length: n }, (_, i) => view + "-" + pad(i + 1)), quiet = data.detail ? days.filter(d => d >= from && d <= seen && !(sums[d] > 0)).length : 0;
+  box.innerHTML = `<div><h2>Day by day, bills aside</h2><p class="sm mute">${best && best[1] > 0 ? `Biggest day: ${nice(best[0], { weekday: "long", day: "numeric", month: "short" })}, ${money(best[1])}.` : "Only bills so far."}${data.detail ? " " + plural(quiet, "day") + " with nothing spent." : ""}</p></div><div class="cal">${["M", "T", "W", "T", "F", "S", "S"].map(d => `<span class="sm mute">${d}</span>`).join("")}${"<i></i>".repeat((D(view + "-01").getDay() + 6) % 7)}${days.map(d => `<button type="button" data-day="${d}" class="${d > today() ? "off" : ""} ${d === today() ? "now" : ""}" aria-pressed="${d === calDay}" aria-label="${nice(d)}, ${money(sums[d] || 0)}" style="--v:${sums[d] > 0 ? (.24 + .74 * Math.sqrt(sums[d] / top)).toFixed(2) : 0}"><span>${+d.slice(8)}</span></button>`).join("")}</div>` +
+    (calDay ? `<div class="col" style="gap:8px"><div class="row sp"><b>${nice(calDay, { weekday: "long", day: "numeric", month: "long" })}</b><span class="amt">${money(sums[calDay] || 0)}</span></div>${(items[calDay] || []).map(t => `<div class="row sp sm"><span>${esc(t.w === "Added by hand" ? t.c : t.w || t.c)}</span><span class="amt">${money(t.a)}</span></div>`).join("") || `<p class="sm mute">Nothing recorded.</p>`}</div>` : "");
+}
 function drawLine(data) {
   const svg = $("line"), W = svg.clientWidth, H = 210; if (!W) return;
   const free = BUDGET - limits.Bills, n = lastDay(view), stop = view === thisMonth() ? +today().slice(8) : view < thisMonth() ? n : 0, sum = Array(n + 1).fill(0);
@@ -630,6 +643,7 @@ function drawLine(data) {
   const top = Math.max(free * 1.15, ...sum), x = i => 6 + i / n * (W - 12), y = v => H - 26 - Math.max(v, 0) / top * (H - 50), pts = sum.slice(0, stop + 1).map((v, i) => x(i).toFixed(1) + " " + y(v).toFixed(1)), ideal = free * stop / n, d = sum[stop] - ideal;
   $("linesay").textContent = view < thisMonth() ? (sum[n] > free ? money(sum[n] - free) + " over" : money(free - sum[n]) + " under") + " the everyday limit" : money(Math.abs(d)) + (d > 0 ? " ahead of" : " below") + " an even pace";
   svg.innerHTML = `<path d="M${x(0)} ${y(free)}H${x(n)}" stroke="var(--ink)" stroke-dasharray="3 5"/><text x="${x(0)}" y="${y(free) - 8}">${pounds(free)} everyday limit</text><path d="M${x(0)} ${y(0)}L${x(n)} ${y(free)}" stroke="var(--ink)" stroke-opacity=".35"/><path d="M${pts.join("L")}V${y(0)}H${x(0)}Z" fill="var(--go)" opacity=".18"/><path class="draw" pathLength="1" d="M${pts.join("L")}" fill="none" stroke="var(--go)" stroke-width="3" stroke-linejoin="round"/><circle cx="${x(stop)}" cy="${y(sum[stop])}" r="5" fill="var(--go)"/><circle class="ping" cx="${x(stop)}" cy="${y(sum[stop])}" r="5"/><text x="${x(0)}" y="${H - 4}">1</text><text x="${x(n)}" y="${H - 4}" text-anchor="end">${n}</text>`;
+  if (space()) svg.insertAdjacentHTML("beforeend", sum.slice(1, stop + 1).map((v, i) => v !== sum[i] ? `<g transform="translate(${x(i + 1).toFixed(1)} ${y(v).toFixed(1)})"><circle r="6" fill="var(--go)" opacity=".28"/><path d="M0-5L.9-.9 5 0 .9.9 0 5-.9.9-5 0-.9-.9z" fill="#fff"/></g>` : "").join(""));
   $("linekey").textContent = "Thin line: spending evenly to the end of the month. Bills aren't in this chart.";
 }
 
@@ -656,7 +670,7 @@ function draw() {
   const un = Object.keys(data.unsorted).length;
   $("nav").innerHTML = TABS.map(([k, n, p]) => `<button type="button" data-tab="${k}" aria-pressed="${k === tab}" aria-label="${n}${k === "spend" && un ? ", needs sorting" : ""}">${icon(p)}<span>${n}</span>${k === "spend" && un && tab !== k ? "<i style='width:8px;height:8px;border-radius:9px;background:var(--hot);margin:-14px 0 0 -10px'></i>" : ""}</button>`).join("");
   $("cats").innerHTML = Object.keys(limits).map(g => `<button type="button" data-cat="${g}" aria-pressed="${g === cat}" style="--c:${style[g][0]}"><span style="color:${style[g][0]}">${icon(style[g][1])}</span>${g}</button>`).join("");
-  deepSpace(); depth();
+  deepSpace(); depth(); if (tab === "debts") system();
   ({ now: drawNow, spend: drawSpend, bills: drawBills, debts: drawDebts, trends: drawTrends, data: drawData })[tab](data);
 }
 
@@ -800,6 +814,62 @@ function deepSpace() { if (!space()) return; drawNebula(); if (!hole.raf) hole.r
 { let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(deepSpace, 200); }); }
 document.addEventListener("visibilitychange", () => document.hidden || deepSpace());
 
+/* debts as planets: bigger means more owed, the inner ring is paid first. A paid part shows as a ring round the planet. */
+const orbits = { raf: 0, last: 0, t: 0, list: [], key: "", skins: {} };
+function planetSkin(id, size) {
+  const key = id + size; if (orbits.skins[key]) return orbits.skins[key];
+  let seed = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 2147483647, 7); const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647; for (let i = 4; i--;) rnd();
+  const grid = Float32Array.from({ length: 4096 }, rnd), noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), at = (a, b) => grid[(b & 63) << 6 | a & 63]; let u = x - i, v = y - j; u *= u * (3 - 2 * u); v *= v * (3 - 2 * v); return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v; };
+  const c = document.createElement("canvas"); c.width = c.height = size; const x = c.getContext("2d"), img = x.createImageData(size, size), hue = [12, 28, 42, 190, 212, 262, 330, 158][Math.floor(rnd() * 8)], bands = rnd() < .55, tilt = rnd() - .5, rgb = (h, s, l) => { const f = n => { const k = (n + h / 30) % 12; return l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }; return [f(0), f(8), f(4)]; };
+  const dark = rgb(hue, .55, .24), mid = rgb((hue + 14) % 360, .62, .5), pale = rgb((hue + 34) % 360, .6, .8);
+  for (let j = 0, p = 0; j < size; j++) for (let i = 0; i < size; i++, p += 4) {
+    const X = (i + .5) / size * 2 - 1, Y = (j + .5) / size * 2 - 1, r = Math.hypot(X, Y); if (r > 1) continue; const Z = Math.sqrt(1 - r * r), lon = Math.atan2(X, Z), lat = Y + tilt * X;
+    let n = noise(lon * 2.4 + 9, lat * 3 + 4) * .5 + noise(lon * 5 + 3, lat * 6 + 8) * .3 + noise(lon * 11, lat * 13) * .2; if (bands) n = .5 + .5 * Math.sin(lat * 13 + n * 5.5); else n = Math.min(Math.max((n - .28) * 2.2, 0), 1);
+    const col = n < .5 ? dark.map((v, k) => v + (mid[k] - v) * n * 2) : mid.map((v, k) => v + (pale[k] - v) * (n * 2 - 1)), light = Math.max(-X * .82 - Y * .12 + Z * .56, 0) ** .8 * 1.18 + .05, rim = (1 - Z) ** 3 * .5 * Math.max(-X + .3, 0);
+    for (let k = 0; k < 3; k++) img.data[p + k] = Math.min((col[k] * light + pale[k] * rim) * 255, 255); img.data[p + 3] = Math.min((1 - r) * size * .6, 1) * 255;
+  }
+  x.putImageData(img, 0, 0); return orbits.skins[key] = c;
+}
+function drawSystem(t) {
+  orbits.raf = 0; const all = debts(); $("system").hidden = !all.length; if (tab !== "debts" || document.hidden || !all.length) return;
+  if (t - orbits.last < 30 && !calm.matches) { orbits.raf = requestAnimationFrame(drawSystem); return; }
+  const c = $("planets"), W = c.clientWidth, H = c.clientHeight, d = Math.min(devicePixelRatio || 1, 2); if (!W) return; if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) { c.width = W * d; c.height = H * d; }
+  if (!calm.matches) orbits.t += Math.min(t - orbits.last, 100) / 1000; orbits.last = t;
+  const x = c.getContext("2d"), css = getComputedStyle(document.documentElement), ink = css.getPropertyValue("--ink").trim(), hot = css.getPropertyValue("--go").trim(), paid = read("debts", {}), rest = o => Math.max(o.owed - Math.min(paid[o.id] || 0, o.owed), 0), cx = W / 2, cy = H / 2, slim = Math.min(W / 358, 1.25);
+  x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, W, H);
+  const dates = [...new Set(all.map(o => o.on))].sort(), rings = dates.map((_, i) => { const f = dates.length > 1 ? .56 + .44 * i / (dates.length - 1) : .8; return { rx: Math.min(W / 2 - 26, 210) * f, ry: (H / 2 - 34) * f }; });
+  const bodies = []; dates.forEach((on, i) => {
+    const set = all.filter(o => o.on === on), size = o => (5.2 + Math.sqrt(o.owed) * .48) * slim, span = set.reduce((s, o) => s + size(o) + 7, 0); let at = 0;
+    for (const o of set) { at += (size(o) + 7) / 2; const a = at / span * 2 * Math.PI + orbits.t * (.075 - .03 * i) + i * 2.1; at += (size(o) + 7) / 2; bodies.push({ o, a, r: size(o), X: cx + rings[i].rx * Math.cos(a), Y: cy + rings[i].ry * Math.sin(a), z: Math.sin(a), left: rest(o) }); }
+    x.strokeStyle = ink; x.globalAlpha = .2; x.setLineDash([2, 5]); x.beginPath(); x.ellipse(cx, cy, rings[i].rx, rings[i].ry, 0, 0, 7); x.stroke(); x.setLineDash([]);
+    x.globalAlpha = .75; x.fillStyle = ink; x.font = `600 11px ${css.getPropertyValue("--font")}, sans-serif`; x.textAlign = "center"; x.fillText(nice(on), cx, cy - rings[i].ry - 7);
+  });
+  const open = all.filter(o => rest(o) > .004).sort((a, b) => a.by < b.by ? -1 : 1)[0], wait = open ? gap(today(), open.by) : 0, beat = 1 + .03 * Math.sin(orbits.t * 1.6), R = 37 * slim;
+  const sun = x.createRadialGradient(cx, cy, R * .4, cx, cy, R * 2.3 * beat); sun.addColorStop(0, "#ffb14a"); sun.addColorStop(.26, "#ff7a2ecc"); sun.addColorStop(.5, "#ff4d1f3a"); sun.addColorStop(1, "#ff4d1f00");
+  const body = x.createRadialGradient(cx - R * .3, cy - R * .3, 0, cx, cy, R); body.addColorStop(0, "#fff0c4"); body.addColorStop(.5, "#ffb545"); body.addColorStop(1, "#ee5a1c");
+  const star = () => { x.globalAlpha = 1; x.fillStyle = sun; x.fillRect(cx - R * 2.4, cy - R * 2.4, R * 4.8, R * 4.8); x.fillStyle = body; x.beginPath(); x.arc(cx, cy, R, 0, 7); x.fill(); x.fillStyle = "#2a0d02"; x.textAlign = "center"; x.font = `700 ${open ? 25 : 19}px ${css.getPropertyValue("--font")}, sans-serif`; x.fillText(open ? wait < 0 ? "Late" : wait === 0 ? "Today" : wait : "Clear", cx, cy + (wait > 0 ? 5 : 8)); if (wait > 0) { x.font = `700 11px ${css.getPropertyValue("--font")}, sans-serif`; x.fillText(wait === 1 ? "day" : "days", cx, cy + 19); } };
+  const label = [...bodies].filter(b => b.left > .004).sort((a, b) => b.left - a.left).slice(0, 3).map(b => b.o.id);
+  let lit = false; for (const b of bodies.sort((p, q) => p.z - q.z)) {
+    if (!lit && b.z > 0) { star(); lit = true; }
+    const k = .86 + .16 * b.z, r = b.r * k, turn = Math.atan2(b.Y - cy, b.X - cx); b.hit = Math.max(r, 16);
+    if (b.left <= .004) { x.globalAlpha = .5; x.strokeStyle = ink; x.setLineDash([1, 3]); x.beginPath(); x.arc(b.X, b.Y, r, 0, 7); x.stroke(); x.setLineDash([]); continue; }
+    x.globalAlpha = 1; x.save(); x.translate(b.X, b.Y); x.rotate(turn); x.drawImage(planetSkin(b.o.id, Math.max(Math.round(b.r * 2.1 * d), 8)), -r, -r, r * 2, r * 2); x.restore();
+    const done = 1 - b.left / b.o.owed; if (done > .001) { x.strokeStyle = hot; x.lineWidth = 2; x.beginPath(); x.arc(b.X, b.Y, r + 4, -Math.PI / 2, -Math.PI / 2 + done * 2 * Math.PI); x.stroke(); x.lineWidth = 1; }
+    if (openDebt === b.o.id) { x.strokeStyle = ink; x.lineWidth = 1.5; x.beginPath(); x.arc(b.X, b.Y, r + 7, 0, 7); x.stroke(); x.lineWidth = 1; }
+    if (label.includes(b.o.id) || openDebt === b.o.id) { x.fillStyle = ink; x.globalAlpha = .95; x.font = `600 11.5px ${css.getPropertyValue("--font")}, sans-serif`; const text = b.o.name.split(/[ ,]/)[0] + " " + pounds(Math.round(b.left)), w = x.measureText(text).width / 2 + 4; x.fillText(text, Math.min(Math.max(b.X, w), W - w), b.Y + r + 15); }
+  }
+  if (!lit) star(); orbits.list = bodies; if (!calm.matches) orbits.raf = requestAnimationFrame(drawSystem);
+}
+function system() {
+  const all = debts(), left = all.filter(o => (read("debts", {})[o.id] || 0) < o.owed - .004); $("orbsay").textContent = left.length ? "Bigger means more owed. The middle counts down to your next deadline. Tap one to open it." : "Every one is cleared.";
+  $("planets").setAttribute("aria-label", `${left.length} of ${all.length} debts still to clear. The list has the details.`); if (!orbits.raf) orbits.raf = requestAnimationFrame(drawSystem);
+}
+$("planets").onclick = e => {
+  const r = $("planets").getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, b = orbits.list.map(b => ({ b, far: Math.hypot(b.X - x, b.Y - y) })).filter(o => o.far < o.b.hit + 6).sort((p, q) => p.far - q.far)[0]; if (!b) return;
+  openDebt = b.b.o.id; draw(); document.querySelector(`[data-debt="${CSS.escape(openDebt)}"]`)?.scrollIntoView({ block: "center", behavior: calm.matches ? "auto" : "smooth" });
+};
+document.addEventListener("visibilitychange", () => document.hidden || tab !== "debts" || system());
+
 /* effects: one see-through sheet over the page that only runs while something is moving */
 const fx = { list: [], raf: 0 };
 function play(...items) {
@@ -862,6 +932,7 @@ document.body.addEventListener("click", e => {
   else if (s.refund || s.norefund) { const was = read("refunds", {}); write("refunds", { ...was, [s.refund || s.norefund]: !!s.refund }); draw(); toast(s.refund ? "Counted as a refund" : "No longer a refund", undo("refunds", was)); }
   else if (s.debt) { openDebt = openDebt === s.debt ? "" : s.debt; draw(); }
   else if (s.full) { const d = debts().find(x => x.id === s.full); setPaid(d, (read("debts", {})[d.id] || 0) >= d.owed - .004 ? 0 : d.owed); }
+  else if (s.day) { calDay = calDay === s.day ? "" : s.day; drawCal(monthData(view)); document.querySelector(`[data-day="${s.day}"]`)?.focus({ preventScroll: true }); }
   else if (s.month) { view = s.month; draw(); }
   else if (b.id === "moretx") { shown += 200; draw(); }
 });
