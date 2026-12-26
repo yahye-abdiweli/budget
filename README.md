@@ -1,1 +1,24 @@
-# budget
+# Budget
+
+A monthly budget app for the phone and the computer. It installs from the browser, works offline, syncs between devices and imports spreadsheet exports from Emma.
+
+There is no build step. The app is `index.html`, plus fonts, icons, a manifest and `sw.js` for offline use.
+
+## Your data
+
+Nothing personal is in this repository, and nothing personal should ever be committed to it. Everything is saved on the device and synced to a Supabase project, where the database rules limit each person to their own rows. Bills, debts and first limits are read from the `plan` row in the signed-in person's account. Its fields are described at the top of the script in `index.html`.
+
+## Setting up sync
+
+1. Run `supabase/budget.sql` in a Supabase project.
+2. Put the project's URL and **publishable** key in `config.js`. Both are safe to publish. Never add a secret key.
+3. Put the same URL in the `Content-Security-Policy` line of `index.html`.
+
+There is no sign-up in the app. It uses sign-ins that already exist in the project.
+
+## Good to know
+
+- Other pages on the same `github.io` address share the browser's storage. Everything this app saves there starts with `budget:`, and its offline cache starts with `budget-`.
+- Changes save on the device first and wait until it's online. The database merges them entry by entry, so edits made on two devices are both kept. If both changed the same entry, the last one to sync wins.
+- After changing an icon, a font, `config.js` or the spreadsheet reader, raise the number in `CACHE` in `sw.js` so phones fetch the new copy.
+- `xlsx.full.min.js` is SheetJS 0.18.5 (Apache 2.0), kept here so imports work offline.
