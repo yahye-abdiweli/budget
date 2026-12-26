@@ -235,7 +235,7 @@ const style = {
 
 /* the plan
    limits { category: pounds }
-   bills  [{ name, day, from: first day it can be paid, find: text to look for in the export, since, until: months, cost: [[from month, pounds], ...] }]
+   bills  [{ name, day, from: first day it can be paid, find: text to look for in the export, since, until: months, cost: [[from month, pounds], ...], moved: { month: the date it is really taken, for a one-off change } }]
    debts  [{ id, name, what, owed, on: pay on, by: deadline, bill: also in Bills, find: text to look for, so payments to it stay outside the monthly limit, base: how much of it the pot already allows for, if not all }]
    earn   [{ id, name, amount, on: date, every: "week" or "month", or nothing for once }], added to the forecast
    debtDates [[date, heading], ...], debtSay, debtNote, pot { amount, from, until: last month it has to cover, name, in: [[date, pounds], ...] }
@@ -246,7 +246,7 @@ const debts = () => plan().debts || [];
 function billsFor(month) {
   return (plan().bills || []).filter(b => (!b.since || month >= b.since) && (!b.until || month <= b.until)).map(b => {
     let find; try { find = new RegExp(b.find || "$^", "i"); } catch { find = /$^/; }
-    return [b.name, b.cost.filter(c => c[0] <= month).at(-1)?.[1] ?? b.cost[0][1], Math.min(b.day, lastDay(month)), find, b.from, b.until === month && b.since !== b.until];
+    return [b.name, b.cost.filter(c => c[0] <= month).at(-1)?.[1] ?? b.cost[0][1], Math.min(b.day, lastDay(month)), find, b.from, b.until === month && b.since !== b.until, b.moved?.[month]];
   }).sort((a, b) => a[2] - b[2]);
 }
 
@@ -395,6 +395,8 @@ function monthData(m) {
     }
     // a payment that was reversed nets to zero, so it does not count as paid
     for (const n in net) data.paid[n] = net[n] > 0.01;
+    // a bill taken on another date this once can be paid in the next month
+    for (const b of billsFor(m)) if (b[6]) data.paid[b[0]] = allTx().filter(t => b[3].test(t.w) && t.d >= m + "-" + pad(b[4] || b[2]) && t.d <= plusDays(b[6], 14)).reduce((x, t) => x + t.a, 0) > 0.01;
   } else if (old) {
     for (const g in limits) data.spent[g] = Number(old.spent?.[g]) || 0;
     data.takeaways = (old.takeaways || []).slice(); data.paid = old.paid || {}; if (!old.takeaways) data.big = old.big || [];
@@ -765,13 +767,13 @@ function drawSpend(data) {
 
 function drawBills(data) {
   const ticks = read("ticks", {}), n = lastDay(view), day = view === thisMonth() ? +today().slice(8) : view < thisMonth() ? 99 : 0; let due = 0, total = 0, next;
-  const list = billsFor(view).map(b => { const k = view + " " + b[0], done = k in ticks ? ticks[k] : !!data.paid[b[0]]; total += b[1]; if (!done) { due += b[1]; if (!next && b[2] >= day) next = b; } return { k, done, name: b[0], cost: b[1], day: b[2], from: b[4], end: b[5] }; });
+  const list = billsFor(view).map(b => { const k = view + " " + b[0], done = k in ticks ? ticks[k] : !!data.paid[b[0]]; total += b[1]; if (!done) { due += b[1]; if (!next && (b[2] >= day || day < 99 && b[6] >= today())) next = b; } return { k, done, name: b[0], cost: b[1], day: b[2], from: b[4], end: b[5], moved: b[6] }; });
   let strip = ""; for (let i = 1; i <= n; i++) strip += `<i class="${i === day ? "now" : ""}" style="left:${(i - .5) / n * 100}%"></i>`;
   strip += list.filter(b => b.from && !b.done).map(b => `<em style="position:absolute;bottom:41px;height:2px;background:var(--hot);opacity:.5;left:${(b.from - .5) / n * 100}%;width:${(b.day - b.from) / n * 100}%"></em>`).join("");
   strip += list.map(b => `<b class="${b.done ? "ok" : ""}" style="left:${(b.day - .5) / n * 100}%"></b>`).join("") + [1, 10, 20, n].map(i => `<span class="mono mute" style="left:${(i - .5) / n * 100}%">${i}</span>`).join("");
-  const wait = next && day && day < 99 ? next[2] - day : null;
-  $("bhead").innerHTML = `<div><p class="num huge">${money(due)}</p><p class="mute">${due ? "still to pay, or not ticked" : list.length ? "All paid" : "No bills this month"}</p></div><div id="strip" aria-hidden="true">${strip}</div>` + (next && day < 99 ? `<p>Next: <b>${esc(next[0])}</b>, ${money(next[1])} ${wait === null ? "on " + nice(view + "-" + pad(next[2])) : wait === 0 ? "today" : wait === 1 ? "tomorrow" : "in " + wait + " days"}</p>` : "") + (total > limits.Bills + 1 ? `<p class="hot sm">These come to ${money(total)}, over your ${money(limits.Bills)} bills budget.</p>` : "");
-  $("bills").innerHTML = list.sort((a, b) => a.done - b.done || a.day - b.day).map(b => { const late = !b.done && b.day < day, on = nice(view + "-" + pad(b.day)), wide = b.from && !b.done && !late; return `<button type="button" class="line ${b.done ? "done" : ""}" data-bill="${esc(b.k)}" aria-pressed="${b.done}">${TICK}<span class="grow ${wide ? "" : "one"}">${esc(b.name)}${wide ? `<br><span class="sm mute">Direct debit ${on}, can be paid ${day >= b.from && day < 99 ? "now" : "from " + nice(view + "-" + pad(b.from))}</span>` : ""}</span>${wide ? "" : `<span class="sm ${late ? "hot" : "mute"}">${late ? "was " : ""}${on}${b.end ? ", last one" : ""}</span>`}<span class="amt" style="min-width:58px;text-align:right">${money(b.cost)}</span></button>`; }).join("");
+  const wait = next && day && day < 99 ? gap(today(), next[6] || view + "-" + pad(next[2])) : null;
+  $("bhead").innerHTML = `<div><p class="num huge">${money(due)}</p><p class="mute">${due ? "still to pay, or not ticked" : list.length ? "All paid" : "No bills this month"}</p></div><div id="strip" aria-hidden="true">${strip}</div>` + (next && day < 99 ? `<p>Next: <b>${esc(next[0])}</b>, ${money(next[1])} ${wait === null ? "on " + nice(next[6] || view + "-" + pad(next[2])) : wait === 0 ? "today" : wait === 1 ? "tomorrow" : "in " + wait + " days"}</p>` : "") + (total > limits.Bills + 1 ? `<p class="hot sm">These come to ${money(total)}, over your ${money(limits.Bills)} bills budget.</p>` : "");
+  $("bills").innerHTML = list.sort((a, b) => a.done - b.done || a.day - b.day).map(b => { const late = !b.done && (b.moved ? b.moved < today() : b.day < day), on = nice(b.moved || view + "-" + pad(b.day)), wide = b.from && !b.done && !late; return `<button type="button" class="line ${b.done ? "done" : ""}" data-bill="${esc(b.k)}" aria-pressed="${b.done}">${TICK}<span class="grow ${wide ? "" : "one"}">${esc(b.name)}${wide ? `<br><span class="sm mute">Direct debit ${on}, can be paid ${day >= b.from ? "now" : "from " + nice(view + "-" + pad(b.from))}</span>` : ""}</span>${wide ? "" : `<span class="sm ${late ? "hot" : "mute"}">${late ? "was " : ""}${on}${b.end ? ", last one" : ""}</span>`}<span class="amt" style="min-width:58px;text-align:right">${money(b.cost)}</span></button>`; }).join("");
   drawBillEdit(); drawSubs(); $("ics").hidden = !(plan().bills || []).length && !debts().length;
   if (!list.length) $("bills").innerHTML = `<p class="mute">No bills this month. Use “Add or change bills” to add one.</p>`;
 }
@@ -933,7 +935,7 @@ function drawSubs() {
 /* dates for the phone's calendar. Each has a fixed id, so most calendars update it instead of adding a copy. */
 function calendar() {
   const events = [], t = today(), paid = read("debts", {}), rest = d => round(d.owed - Math.min(paid[d.id] || 0, d.owed)), ticks = read("ticks", {});
-  for (let i = 0; i < 6; i++) { const m = shift(thisMonth(), i), seen = monthData(m).paid; for (const b of billsFor(m)) { const d = m + "-" + pad(b[2]), k = m + " " + b[0]; if (d >= t && !(k in ticks ? ticks[k] : seen[b[0]])) events.push([d, `Bill: ${b[0]}, ${money(b[1])}`, "", "bill-" + k]); } }
+  for (let i = 0; i < 6; i++) { const m = shift(thisMonth(), i), seen = monthData(m).paid; for (const b of billsFor(m)) { const d = b[6] || m + "-" + pad(b[2]), k = m + " " + b[0]; if (d >= t && !(k in ticks ? ticks[k] : seen[b[0]])) events.push([d, `Bill: ${b[0]}, ${money(b[1])}`, "", "bill-" + k]); } }
   const open = debts().filter(d => rest(d) > .004), list = set => set.map(d => `${d.name}: ${money(rest(d))}`).join("\n");
   for (const on of new Set(open.map(d => d.on))) { const set = open.filter(d => d.on === on); if (on >= t) events.push([on, `Pay debts: ${money(set.reduce((x, d) => x + rest(d), 0))}`, list(set), "pay-" + on]); }
   for (const by of new Set(open.filter(d => d.by !== d.on).map(d => d.by))) { const set = open.filter(d => d.by === by && d.on !== by); if (by >= t) events.push([by, `Last day to pay: ${set.map(d => d.name).join(", ")}`, list(set), "by-" + by]); }
