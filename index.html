@@ -204,7 +204,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
         <div class="card" data-panel="caps" id="caps"></div><div class="card" data-panel="shops" id="shops"></div></div>
     </section>
     <section class="page" id="t-data">
-      <div class="col"><div class="card"><h2>Import from Emma</h2><p class="sm mute">Any date range is fine. Only the days in the file are replaced.</p><label class="file go">Choose export<input type="file" id="file" accept=".xlsx,.csv"></label></div>
+      <div class="col"><div class="card" id="banks"></div><div class="card"><h2>Import a file</h2><p class="sm mute">A Revolut or Chase statement (Excel or CSV, not PDF), or an Emma export. Payments you already have are skipped, so overlapping dates are fine.</p><label class="file go">Choose file<input type="file" id="file" accept=".xlsx,.csv"></label></div>
       <div class="card"><p class="sm mute" id="synced" role="status"></p><div class="row wrap"><button id="syncnow">Sync now</button><button id="out">Sign out</button></div></div></div>
       <div class="col"><details class="card fold" id="limfold"><summary><h2>Monthly limits</h2><span class="amt" id="limsum"></span></summary><form class="in" id="limits"></form></details>
       <details class="card fold" id="rulefold"><summary><h2>Where payments go</h2><span class="amt" id="rulesum"></span></summary><div class="in list slim" id="rules"></div></details>
@@ -363,7 +363,7 @@ function refunds() {
 
 function monthData(m) {
   const rows = read("tx", {})[m], old = read("months", {})[m];
-  const data = { spent: { Unsorted: 0 }, rows: [], takeaways: [], paid: {}, moneyIn: [], unsorted: {}, ignored: {}, skipped: {}, imported: !!(rows || old), detail: !!rows, typed: false, big: [] };
+  const data = { spent: { Unsorted: 0 }, rows: [], takeaways: [], paid: {}, moneyIn: [], unsorted: {}, ignored: {}, skipped: {}, shops: {}, imported: !!(rows || old), detail: !!rows, typed: false, big: [] };
   for (const g in limits) data.spent[g] = 0;
   if (rows) {
     const back = refunds(), net = {};
@@ -373,7 +373,7 @@ function monthData(m) {
       if (!g) { if (groupFor(t) !== "Ignore") data.moneyIn.push(t); continue; }
       if (g === "Ignore") { const own = ownRule(t); if (own) { (data.skipped[own] ||= { name: nameOf(t), sum: 0 }).sum += t.a; continue; } data.ignored[t.c] = (data.ignored[t.c] || 0) + t.a; continue; }
       data.spent[g] += t.a;
-      if (g === "Unsorted") data.unsorted[t.c] = (data.unsorted[t.c] || 0) + t.a;
+      if (g === "Unsorted") { const c = t.c !== LATER ? t.c : shopOf(t) ? "shop:" + shopOf(t) : "pay:" + t.k; data.unsorted[c] = (data.unsorted[c] || 0) + t.a; if (t.c === LATER) data.shops[c] = nameOf(t); }
       if (g === "Takeaways" && t.a > 0) data.takeaways.push({ date: t.d, cost: t.a });
       data.rows.push({ ...t, g });
     }
@@ -420,8 +420,9 @@ function library() {
 async function parse(file) {
   await library();
   let table;
-  try { const book = XLSX.read(await file.arrayBuffer(), { raw: true }); table = XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]], { raw: true, defval: "" }); }
+  let grid; try { const book = XLSX.read(await file.arrayBuffer(), { raw: true }), sheet = book.Sheets[book.SheetNames[0]]; table = XLSX.utils.sheet_to_json(sheet, { raw: true, defval: "" }); grid = XLSX.utils.sheet_to_json(sheet, { raw: true, defval: "", header: 1 }); }
   catch { throw new Error("That file couldn't be read. Nothing changed."); }
+  const top = (grid[0] || []).map(plain); if (!["date", "amount", "category"].every(x => top.includes(x)) || top.includes("description") || top.includes("balance")) return statement(grid);
   const rows = [], seen = {}; let bad = 0;
   for (const raw of table) {
     const r = {}; for (const k in raw) r[k.trim().toLowerCase()] = raw[k];
@@ -436,17 +437,111 @@ async function parse(file) {
   if (!rows.length) throw new Error("No transactions found. Nothing changed.");
   return { rows, bad };
 }
-function store({ rows, bad }, force) {
+
+/* statements straight from a bank: each one names its columns differently, so they are found by meaning */
+const COLUMNS = {
+  date: ["started date", "transaction date", "date", "completed date", "booking date", "date time", "posted date"], who: ["description", "transaction description", "merchant", "merchant name", "name", "payee", "counterparty", "counter party", "details", "transaction details", "narrative", "memo", "reference"],
+  amount: ["amount", "amount gbp", "value", "transaction amount"], out: ["paid out", "money out", "debit", "debit amount", "withdrawals", "out"], in: ["paid in", "money in", "credit", "credit amount", "deposits", "in"],
+  type: ["type", "transaction type", "subcategory"], state: ["state", "status"], currency: ["currency"], fee: ["fee"], product: ["product"] };
+const plain = v => String(v ?? "").toLowerCase().replace(/[^a-z]+/g, " ").trim();
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+function anyDate(v) {
+  const s = String(v ?? "").trim(), x = typeof v === "number" ? null : s.match(/^(\d\d?)[ -]([a-z]{3})[a-z]*[ ,-]+(\d{4}|\d\d)\b/i) || s.match(/^(\d\d?)[/.-](\d\d?)[/.-](\d{4}|\d\d)\b/);
+  if (!x) return dateOf(v);
+  const m = /\d/.test(x[2]) ? +x[2] : MONTHS.indexOf(x[2].toLowerCase()) + 1; return dateOf(`${x[3].length === 2 ? "20" + x[3] : x[3]}-${pad(m)}-${pad(+x[1])}`);
+}
+function statement(grid) {
+  let at = -1, col = {};
+  for (let i = 0; i < Math.min(grid.length, 40) && at < 0; i++) {
+    const heads = grid[i].map(plain), found = Object.fromEntries(Object.entries(COLUMNS).map(([k, names]) => [k, names.map(n => heads.indexOf(n)).find(x => x >= 0) ?? -1]));
+    if (found.date >= 0 && (found.amount >= 0 || found.out >= 0 || found.in >= 0)) { at = i; col = found; }
+  }
+  if (at < 0) { const first = (grid.find(r => r.filter(x => x !== "").length > 2) || []).filter(x => x !== "").slice(0, 10); throw new Error(`I don't know this file's layout yet. ${first.length ? "Its first row is: " + first.join(", ") + ". " : ""}Nothing changed.`); }
+  const heads = grid[at].map(plain).join("|"), kind = [...heads].reduce((x, c) => (x * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36), rows = [], seen = {}; let bad = 0, left = 0;
+  for (const r of grid.slice(at + 1)) {
+    const get = k => col[k] < 0 ? "" : r[col[k]] ?? "", num = k => { const n = amount(get(k)); return isNaN(n) ? 0 : n; };
+    if (r.every(x => x === "" || x == null)) continue;
+    const d = anyDate(get("date")), lone = amount(get("amount")), a = !isNaN(lone) ? round(-lone + Math.abs(num("fee"))) : round(Math.abs(num("out")) - Math.abs(num("in"))), type = plain(get("type")), who = String(get("who")).replace(/\s+/g, " ").trim();
+    if (!d || isNaN(lone) && !num("out") && !num("in")) { if (get("date") !== "") bad++; continue; }
+    // not finished, not pounds, nothing moved, or a savings pot's own copy of a transfer
+    if (/pending|revert|declin|fail|cancel/.test(plain(get("state"))) || get("currency") && !/^gbp$/i.test(String(get("currency")).trim()) || !a || get("product") && !/current/i.test(get("product")) && !/card/.test(type)) { left++; continue; }
+    const base = `st|${kind}|${get("date")}|${a}|${who}`; seen[base] = (seen[base] || 0) + 1;
+    rows.push({ k: base + (seen[base] > 1 ? "#" + seen[base] : ""), d, a, w: who.slice(0, 160), own: /^(topup|top up|exchange|pocket|savings|internal)/.test(type) || /^(to|from) (pocket|savings|instant access|gbp|flexible cash)\b/i.test(who) || /^(apple pay |google pay )?top.?up\b/i.test(who) });
+  }
+  if (!rows.length) throw new Error("No payments found in that file. Nothing changed.");
+  return { rows, bad, left };
+}
+
+/* sorting payments that arrive without a category: by what you did with the same name before */
+const LATER = "Not sorted yet", isEmma = t => !/^(bk:|st\|)/.test(t.k);
+const NOISE = new Set("ltd limited plc uk gb gbr www com co payment to from the card london direct debit pos visa contactless on ref reference".split(" "));
+const words = s => s.toLowerCase().replace(/[^a-z ]+/g, " ").split(" ").filter(x => x.length > 1 && !NOISE.has(x));
+const namesOf = t => (t.w || "").split(" · ").map(words).filter(x => x.join("").length > 2);
+function habits() {
+  const full = {}, start = {};
+  for (const t of allTx()) if (t.c !== LATER && !/^excluded?$/i.test(t.c)) for (const n of namesOf(t)) {
+    const add = (map, key) => { const x = map[(t.a < 0 ? "in " : "out ") + key] ||= {}, id = t.c + "\n" + nameOf(t); x[id] = (x[id] || 0) + 1; };
+    add(full, n.join(" ")); for (let i = 1; i < n.length; i++) add(start, n.slice(0, i).join(" "));
+  }
+  const best = x => { // the category used most, then the shop name used most within it
+    const cats = {}; for (const id in x) { const c = id.split("\n")[0]; cats[c] = (cats[c] || 0) + x[id]; }
+    const c = Object.keys(cats).sort((a, b) => cats[b] - cats[a])[0]; return [c, Object.keys(x).filter(id => id.startsWith(c + "\n")).sort((a, b) => x[b] - x[a])[0].split("\n")[1]];
+  };
+  return t => {
+    const way = t.a < 0 ? "in " : "out ";
+    for (const n of namesOf(t)) { for (let i = n.length; i; i--) { const key = n.slice(0, i).join(" "); if (key.length > 2 && Object.hasOwn(full, way + key)) return best(full[way + key]); } const key = way + n.join(" "); if (Object.hasOwn(start, key)) return best(start[key]); }
+    return null;
+  };
+}
+const alike = (a, b) => namesOf(a).some(x => namesOf(b).some(y => x[0] === y[0]));
+// the same payment seen twice, through Emma and through the bank. Each one can only be matched once.
+function twins(fresh, have) {
+  const by = {}, used = new Set(), out = new Map(); for (const t of have) (by[t.a.toFixed(2)] ||= []).push(t);
+  const pairs = []; for (const t of fresh) for (const o of by[t.a.toFixed(2)] || []) {
+    const far = Math.abs(gap(t.d, o.d)), name = alike(t, o), limit = isEmma(t) || isEmma(o) ? name ? 4 : 1 : name ? 1 : -1; // days apart; two banks need the same name too
+    if (far <= limit) pairs.push([far + (name ? 0 : 5), t, o]);
+  }
+  for (const [, t, o] of pairs.sort((a, b) => a[0] - b[0])) if (!out.has(t) && !used.has(o)) { out.set(t, o); used.add(o); }
+  return out;
+}
+const byDay = (a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0;
+// adds payments from a bank link or a statement, and never touches the ones already here
+function join(rows) {
+  const tx = { ...read("tx", {}) }, old = read("months", {}), all = allTx(), have = new Set(all.map(t => t.k)), link = rows[0]?.k.startsWith("bk:"), mine = t => t.k.startsWith(link ? "bk:" : "st|");
+  const fresh = rows.filter(t => !have.has(t.k) && !(old[t.d.slice(0, 7)] && !tx[t.d.slice(0, 7)])), same = twins(fresh, all.filter(t => !mine(t))), guess = habits();
+  const added = fresh.filter(t => !same.has(t)).map(({ own, ...t }) => { const g = guess(t); return { ...t, c: own ? "Transfer" : g ? g[0] : t.a < 0 ? "Income" : LATER, w: g && !own && shopOf(t) !== g[1].toLowerCase() ? g[1] + " · " + t.w : t.w }; });
+  if (added.length) {
+    for (const t of added) tx[t.d.slice(0, 7)] = (tx[t.d.slice(0, 7)] || []).concat(t); for (const m of new Set(added.map(t => t.d.slice(0, 7)))) tx[m].sort(byDay);
+    if (!write("tx", tx)) return null;
+    // a quick add you made on the day gives way to the real payment, and passes its category on
+    const used = new Set(), rules = { ...read("rules", {}) }; let taught = false;
+    write("manual", read("manual", []).filter(e => {
+      const hit = added.find(t => { const g = gap(e.date, t.d); return !used.has(t.k) && g >= -1 && g <= 4 && Math.abs(t.a - e.cost) < .005 && (groupFor(t) === e.group || t.c === LATER && !ownRule(t)); });
+      if (!hit) return true; used.add(hit.k); if (groupFor(hit) !== e.group) { rules["pay:" + hit.k] = e.group; taught = true; } return false;
+    }));
+    if (taught) write("rules", rules);
+  }
+  return { added, same: same.size, known: rows.length - fresh.length };
+}
+function joinFile({ rows, bad, left }) {
+  const res = join(rows); if (!res) return; const { added, same, known } = res, dates = rows.map(t => t.d).sort(), todo = added.filter(t => t.c === LATER).length;
+  note([added.length ? `Added ${plural(added.length, "payment")}, ${nice(dates[0])} to ${nice(dates.at(-1))}.` : "Nothing new in that file.", same + known ? `${plural(same + known, "payment")} skipped because you already have ${same + known === 1 ? "it" : "them"}.` : "", left ? `${plural(left, "row")} left out: unfinished, not in pounds, or a savings pot's own copy.` : "", bad ? `${plural(bad, "row")} couldn't be read.` : "", todo ? `${plural(todo, "payment")} need${todo === 1 ? "s" : ""} a category.` : ""].filter(Boolean).join(" "));
+  if (added.length && !added.some(t => t.d.startsWith(view))) view = added.map(t => t.d).sort().at(-1).slice(0, 7);
+  const was = tab; if (added.length) tab = todo ? "spend" : "now"; draw(); if (tab !== was) { enter(0); if (tab === "now") replay(); }
+}
+function store({ rows, bad, left }, force) {
+  if (!isEmma(rows[0])) return joinFile({ rows, bad, left });
   const tx = { ...read("tx", {}) }, old = read("months", {}), before = new Set(allTx().map(t => t.k)), fresh = new Set(rows.map(t => t.k));
-  const dates = rows.map(t => t.d).sort(), from = dates[0], to = dates.at(-1), held = [], added = [];
+  const dates = rows.map(t => t.d).sort(), from = dates[0], to = dates.at(-1), held = [], added = [], doubled = twins(allTx().filter(t => !isEmma(t)), rows);
   for (const m of new Set([...Object.keys(tx), ...dates.map(d => d.slice(0, 7))])) {
     if (m < from.slice(0, 7) || m > to.slice(0, 7)) continue;
     // months saved by the old version have totals only, so a part-month file can't be merged into them
     const whole = from <= m + "-01" && (to >= m + "-" + pad(lastDay(m)) || m === thisMonth());
     if (!tx[m] && old[m] && !whole && !force) { held.push(m); continue; }
     const mine = rows.filter(t => t.d.startsWith(m)); added.push(...mine);
-    tx[m] = (tx[m] || []).filter(t => (t.d < from || t.d > to) && !fresh.has(t.k)).concat(mine).sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0);
+    tx[m] = (tx[m] || []).filter(t => (t.d < from || t.d > to || !isEmma(t)) && !fresh.has(t.k)).concat(mine).sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0);
   }
+  const seenIn = new Set(added); for (const [t, o] of doubled) if (seenIn.has(o)) { const m = t.d.slice(0, 7); tx[m] = tx[m].filter(x => x.k !== t.k); }
   if (!write("tx", tx)) return;
   // a quick add is dropped only for a new payment of the same amount in the same category
   const fits = (t, e) => { const g = gap(e.date, t.d); return g >= -1 && g <= 2 && Math.abs(t.a - e.cost) < 0.005 && !before.has(t.k); };
@@ -602,7 +697,7 @@ const sorter = c => `<select data-rule="${esc(c)}" aria-label="Where ${esc(c)} g
 const shopRows = t => allTx().filter(x => x.a > 0 && shopOf(x) === shopOf(t));
 function mover(t) {
   const n = shopOf(t) ? shopRows(t).length : 1, own = ownRule(t), all = moveAll && n > 1;
-  return `<div class="col" style="padding:6px 0 16px"><p class="sm mute">${own ? `Emma calls this ${esc(t.c)}. You moved it to ${esc(t.g)}.` : `Emma calls this ${esc(t.c)}. Move it to:`}</p>` +
+  return `<div class="col" style="padding:6px 0 16px"><p class="sm mute">${own ? t.c === LATER ? `You put this in ${esc(t.g)}.` : `This was ${esc(t.c)}. You moved it to ${esc(t.g)}.` : t.c === LATER ? "Where does this belong?" : `This is down as ${esc(t.c)}. Move it to:`}</p>` +
     (n > 1 ? `<div class="seg" role="group" aria-label="What to move"><button type="button" data-scope="all" aria-pressed="${all}">All ${n} payments</button><button type="button" data-scope="one" aria-pressed="${!all}">Just this one</button></div>` : "") +
     `<div class="cats">${Object.keys(limits).map(g => `<button type="button" data-move="${g}" aria-pressed="${g === t.g}" style="--c:${style[g][0]}"><span style="color:${style[g][0]}">${icon(style[g][1])}</span>${g}</button>`).join("")}</div><div class="row wrap"><button type="button" data-move="Ignore">Don't count it</button>${own ? `<button type="button" data-unmove="${esc(own)}">Undo my change</button>` : ""}</div></div>`;
 }
@@ -611,13 +706,13 @@ function move(t, to) {
   delete next["pay:" + t.k]; next[all ? "shop:" + shopOf(t) : "pay:" + t.k] = to;
   openTx = ""; write("rules", next); draw(); toast(`${all ? nameOf(t) : "That payment"} ${to === "Ignore" ? "isn't counted now" : (all ? "now goes to " : "moved to ") + to}`, undo("rules", was));
 }
-function unmove(k) { const was = read("rules", {}), next = { ...was }; delete next[k]; openTx = ""; write("rules", next); draw(); toast("Back to Emma's category", undo("rules", was)); }
+function unmove(k) { const was = read("rules", {}), next = { ...was }; delete next[k]; openTx = ""; write("rules", next); draw(); toast("Back to how it was", undo("rules", was)); }
 function drawSpend(data) {
   const cats = Object.entries(data.unsorted), ign = Object.entries(data.ignored), out = Object.entries(data.skipped);
   const parts = Object.entries(data.spent).filter(x => x[1] > 0), left = BUDGET - data.used;
   $("shead").innerHTML = `<div><p class="num huge">${data.known ? money(data.used) : "–"}</p><p class="mute">${data.known ? `spent, ${money(Math.abs(left))} ${left < 0 ? "over your" : "left of"} ${pounds(BUDGET)}` : "Nothing recorded this month"}</p></div>` + (parts.length ? `<div class="mix" aria-hidden="true">${parts.map(([g, v]) => `<i style="--c:${style[g][0]};flex:${v.toFixed(2)} 1 0"></i>`).join("")}</div>` : "");
   $("unsorted").hidden = !cats.length;
-  $("unsorted").innerHTML = `<h2>${money(data.spent.Unsorted)} needs a home</h2><p class="sm mute">It already comes off what's left. Pick where each Emma category belongs and I'll remember.</p>` + cats.map(([c, v]) => `<div class="row sp"><span><b>${esc(c)}</b><br><span class="sm mute">${money(v)}</span></span>${sorter(c)}</div>`).join("");
+  $("unsorted").innerHTML = `<h2>${money(data.spent.Unsorted)} needs a home</h2><p class="sm mute">It already comes off what's left. Pick where each one belongs and I'll remember.</p>` + cats.sort((a, b) => b[1] - a[1]).map(([c, v]) => `<div class="row sp"><span><b>${esc(data.shops[c] || c)}</b><br><span class="sm mute">${money(v)}</span></span>${sorter(c)}</div>`).join("");
   $("tiles").innerHTML = Object.keys(limits).map(g => { const left = limits[g] - data.spent[g], say = left < 0 ? "over" : "left"; return `<button type="button" data-filter="${g}" aria-pressed="${filter === g}" aria-label="${g}, ${data.known ? `${money(Math.abs(left))} ${say}${left < 0 ? "" : " of"} ${pounds(limits[g])}` : "no data"}" style="--c:${style[g][0]}"><span class="row" style="gap:4px">${icon(style[g][1])}<b class="one" style="font-size:12px">${g}</b></span><span class="num ${left < 0 ? "hot" : ""}">${data.known ? money(Math.abs(left)) : "–"}</span><span class="mute" style="font-size:12px">${say}${left < 0 ? "" : " of"} ${pounds(limits[g])}</span><span class="bar"><i style="width:${data.known ? Math.min(Math.max(left / (limits[g] || 1), 0), 1) * 100 : 0}%"></i></span></button>`; }).join("");
   $("left-out").hidden = !data.moneyIn.length && !ign.length && !out.length;
   $("left-out").innerHTML = `<summary><h2>Not counted</h2><span class="amt">${data.moneyIn.length + ign.length + out.length}</span></summary><div class="in">` + data.moneyIn.map(t => `<div class="row sp"><span>${esc(t.w || t.c)}<br><span class="sm mute">${money(-t.a)} in, ${nice(t.d)}</span></span><button type="button" data-refund="${esc(t.k)}">It's a refund</button></div>`).join("") + ign.map(([c, v]) => `<div class="row sp"><span>${esc(c)}<br><span class="sm mute">${money(Math.abs(v))} ${v < 0 ? "in" : "out"}</span></span>${sorter(c)}</div>`).join("") + out.map(([k, x]) => `<div class="row sp"><span>${esc(x.name)}<br><span class="sm mute">${money(Math.abs(x.sum))} ${x.sum < 0 ? "in" : "out"}, your choice</span></span><button type="button" data-unmove="${esc(k)}">Count it</button></div>`).join("") + "</div>";
@@ -921,13 +1016,47 @@ function drawLine(data) {
   $("linekey").textContent = "Thin line: spending evenly to the end of the month. Bills aren't in this chart.";
 }
 
+/* linked banks: HSBC and Barclays send payments through the "bank" function, which holds the key. Read only. */
+const BANKS = { hsbc: "HSBC", barclays: "Barclays" }, bankNote = {}, THREE_HOURS = 108e5; let banks = mem("banks"), banking = false, asked = 0;
+const callBank = async body => api("/functions/v1/bank", { body, token: await token(), wait: 90000 });
+function drawBanks() {
+  const links = banks?.links || [], soon = l => gap(today(), l.until.slice(0, 10)) <= 14, at = mem("bankAt");
+  $("banks").innerHTML = `<div class="row sp"><h2>Automatic payments</h2>${links.length ? `<button type="button" id="banknow" ${banking ? "disabled" : ""}>${banking ? "Checking" : "Check now"}</button>` : ""}</div>` + (!banks ? `<p class="sm mute">Checking your banks.</p>` : !banks.ready ? `<p class="sm mute">HSBC and Barclays can send payments here by themselves once your bank link key is added. Revolut and Chase come in through the file below.</p>` :
+    `<p class="sm mute">${links.length ? `New payments arrive when you open the app.${at ? ` Last checked ${new Date(at).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" })}.` : ""}` : "You approve this in your bank's own app. It can only read, never move money."}</p>` + Object.entries(BANKS).map(([id, name]) => { const l = links.find(x => x.bank === id), say = l && (bankNote[id] || `Linked until ${nice(l.until.slice(0, 10), { day: "numeric", month: "long" })}`); return `<div class="row sp wrap"><span><b>${name}</b>${l ? `<br><span class="sm ${bankNote[id] || soon(l) ? "hot" : "mute"}">${say}</span>` : ""}</span><span class="row" style="flex:none">${!l || soon(l) || bankNote[id] ? `<button type="button" data-link="${id}">${l ? "Link again" : "Link"}</button>` : ""}${l ? `<button type="button" data-unlink="${id}">Remove</button>` : ""}</span></div>`; }).join(""));
+}
+// asks the banks for new payments: when the app opens, at most every three hours, or when you press the button
+async function checkBanks(now) {
+  if (banking || !mem("session") || !mem("since") || !now && Date.now() - asked < THREE_HOURS) return; banking = true; asked = Date.now(); if (tab === "data") drawBanks();
+  const who = mem("user"); try {
+    const was = banks, next = await callBank({ do: "list" }); if (mem("user") !== who) return; banks = next; mem("banks", next); const isNew = next.links.some(l => !was?.links.some(x => x.bank === l.bank && x.until === l.until) || !mem("bankAt"));
+    if (next.links.length && (now || isNew || Date.now() - (mem("bankAt") || 0) > THREE_HOURS)) {
+      // a new link goes back to where your other payments stop, with a week's overlap
+      const last = f => allTx().filter(f).reduce((x, t) => t.d > x ? t.d : x, ""), emma = last(isEmma), got = last(t => t.k.startsWith("bk:"));
+      const from = !isNew && got ? plusDays(got, -10) : emma ? plusDays(emma, -7) : shift(thisMonth(), -1) + "-01", { rows, problems } = await callBank({ do: "fetch", from });
+      if (mem("user") !== who) return;
+      for (const id in BANKS) delete bankNote[id]; for (const p of problems) bankNote[p.bank] = /SESSION|ACCESS|PSU_ACTION/.test(p.code) ? "The bank wants you to approve again" : "Didn't answer. I'll try again later";
+      if (!problems.length) mem("bankAt", Date.now()); const res = rows.length ? join(rows) : { added: [] }, n = res?.added.length;
+      if (n) refresh(); if (n || now) toast(n ? `${plural(n, "new payment")} from your bank` : problems.length ? "Your bank didn't answer" : "Nothing new");
+    }
+  } catch (e) { asked = Date.now() - THREE_HOURS + 6e5; if (now) toast(e?.status === 401 ? "Please sign in again" : "Couldn't reach your bank"); }
+  finally { banking = false; if (tab === "data") drawBanks(); }
+}
+async function linkBank(id) {
+  toast("Opening your bank");
+  try { const { url } = await callBank({ do: "start", bank: id }), u = new URL(url); if (u.protocol !== "https:" || !/(^|\.)enablebanking\.com$/.test(u.hostname)) throw 0; location.href = url; }
+  catch (e) { toast(e?.code === "no_bank" ? `${BANKS[id]} isn't available right now` : "Couldn't open your bank. Try again."); }
+}
+async function unlinkBank(id) { try { await callBank({ do: "remove", bank: id }); banks = await callBank({ do: "list" }); mem("banks", banks); delete bankNote[id]; drawBanks(); toast(`${BANKS[id]} unlinked. Your payments stay.`); } catch { toast("Couldn't unlink it. Try again."); } }
+const landed = new URLSearchParams(location.search).get("bank"); // back from the bank
+if (landed) { history.replaceState(null, "", location.pathname + location.hash); if (landed === "linked") mem("bankAt", null); }
+
 function drawData() {
-  sayState();
+  sayState(); drawBanks();
   const cap = limitsFor(thisMonth());
   $("limsum").textContent = pounds(total(cap)); $("limits").innerHTML = `<p class="sm mute">Changes start this month. Earlier months keep the limit they had.</p><div class="two">` + Object.keys(cap).map(g => `<label class="sm">${g}<input id="lim-${g}" data-lim="${g}" type="number" min="0" step="0.01" inputmode="decimal" value="${cap[g]}" required></label>`).join("") + `</div><button class="go">Save limits</button>`;
   const rules = read("rules", {}), mine = Object.keys(rules).filter(k => /^(shop|pay):/.test(k)), names = {};
   if (mine.length) for (const t of allTx()) { names["shop:" + shopOf(t)] ||= nameOf(t); names["pay:" + t.k] ||= `${nameOf(t)}, ${money(t.a)} on ${nice(t.d)}`; }
-  const cats = [...new Set([...allTx().map(t => t.c), ...Object.keys(rules).filter(k => !mine.includes(k))])].sort(); $("rulefold").hidden = !cats.length && !mine.length; $("rulesum").textContent = cats.length + mine.length;
+  const cats = [...new Set([...allTx().map(t => t.c).filter(c => c !== LATER), ...Object.keys(rules).filter(k => !mine.includes(k))])].sort(); $("rulefold").hidden = !cats.length && !mine.length; $("rulesum").textContent = cats.length + mine.length;
   $("rules").innerHTML = mine.map(k => `<div class="row"><span class="one">${esc(names[k] || k.replace(/^\w+:/, ""))}</span><span class="sm mute">${rules[k] === "Ignore" ? "not counted" : esc(rules[k])}</span><button type="button" data-unmove="${esc(k)}" aria-label="Go back to Emma's category">✕</button></div>`).join("") + cats.map(c => `<div class="row sp"><span>${esc(c)}</span>${sorter(c)}</div>`).join("");
 }
 
@@ -1257,6 +1386,9 @@ document.body.addEventListener("click", e => {
   else if (s.seg) { seg = s.seg; drawTrends(monthData(view)); enter(0); document.querySelector(`[data-seg="${seg}"]`)?.focus({ preventScroll: true }); }
   else if (s.month) { view = s.month; draw(); }
   else if (s.nosub || b.id === "allsubs") { const was = read("subs", {}); write("subs", s.nosub ? { ...was, [s.nosub]: false } : {}); draw(); toast(s.nosub ? "Removed from this list" : "Showing everything", undo("subs", was)); }
+  else if (s.link) linkBank(s.link);
+  else if (s.unlink) unlinkBank(s.unlink);
+  else if (b.id === "banknow") checkBanks(true);
   else if (s.tx) { openTx = openTx === s.tx ? "" : s.tx; moveAll = true; draw(); }
   else if (s.scope) { moveAll = s.scope === "all"; draw(); }
   else if (s.move) move(allTx().find(t => t.k === openTx), s.move);
@@ -1296,7 +1428,7 @@ document.body.addEventListener("submit", e => {
 $("limits").addEventListener("input", () => $("limsum").textContent = pounds(round([...document.querySelectorAll("[data-lim]")].reduce((x, i) => x + (Number(i.value) || 0), 0))));
 document.body.addEventListener("change", e => {
   const c = e.target.dataset.rule; if (c === undefined || !e.target.value) return;
-  const was = read("rules", {}), to = e.target.value; write("rules", { ...was, [c]: to }); draw(); toast(to === "Ignore" ? `${c} isn't counted now` : `${c} goes to ${to}`, undo("rules", was));
+  const was = read("rules", {}), to = e.target.value; write("rules", { ...was, [c]: to }); draw(); const what = c.replace(/^shop:/, "").replace(/^pay:.*/, "That payment"); toast(to === "Ignore" ? `${what} isn't counted now` : `${what} goes to ${to}`, undo("rules", was));
 });
 let quiet = 0; // stops the ruler and the box from chasing each other
 function setCost(v, from) {
@@ -1377,8 +1509,8 @@ function queue(patch) {
   if (!mem("user") || !Object.keys(patch).length) return;
   mem("waiting", mix(mem("waiting") || {}, patch)); clearTimeout(syncT); syncT = setTimeout(sync, 1000);
 }
-async function api(path, { body, token, method } = {}) {
-  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 20000);
+async function api(path, { body, token, method, wait } = {}) {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), wait || 20000);
   try {
     const res = await fetch(SYNC.url + path, { method: method || (body ? "POST" : "GET"), signal: stop.signal, cache: "no-store", headers: { apikey: SYNC.key, ...(token && { Authorization: "Bearer " + token }), ...(body && { "Content-Type": "application/json" }) }, body: body && JSON.stringify(body) });
     const text = await res.text(); let j = null; try { j = JSON.parse(text); } catch {}
@@ -1422,7 +1554,7 @@ async function exchange() {
 async function sync() {
   if (!mem("user") || !mem("session")) return sayState();
   if (syncing) { again = true; return; } syncing = true;
-  try { navigator.locks ? await navigator.locks.request("budget", exchange) : await exchange(); trouble = ""; if (mem("user")) mem("synced", Date.now()); }
+  try { navigator.locks ? await navigator.locks.request("budget", exchange) : await exchange(); trouble = ""; if (mem("user")) mem("synced", Date.now()); checkBanks(); }
   catch (e) { trouble = e?.name === "QuotaExceededError" ? "This device is full, so it can't save." : e?.status && e.status < 500 ? (mem("session") ? "Sync was refused. Your changes are safe on this device." : "Please sign in again to sync.") : navigator.onLine ? "Can't reach sync. It will keep trying." : "You're offline. It will sync when you're back."; }
   syncing = false; sayState(); if (again) { again = false; sync(); }
 }
@@ -1437,7 +1569,7 @@ $("out").onclick = () => {
   const s = mem("session"); if (s) api("/auth/v1/logout?scope=local", { method: "POST", token: s.token }).catch(() => {});
   wipe(); location.reload();
 };
-const wipe = () => { for (const k of Object.keys(localStorage)) if (k.startsWith("budget:")) localStorage.removeItem(k); clean(); };
+const wipe = () => { for (const k of Object.keys(localStorage)) if (k.startsWith("budget:")) localStorage.removeItem(k); clean(); banks = null; asked = 0; };
 addEventListener("online", sync); setInterval(() => document.hidden || sync(), 45000);
 document.addEventListener("visibilitychange", () => document.hidden || sync());
 addEventListener("storage", e => { // another tab changed something
@@ -1494,9 +1626,11 @@ function linkCode(text) { // the link as it is in the email, or as Outlook rewri
 }
 $("auth").addEventListener("close", () => { if (!mem("user")) signIn(); }); // Escape can't skip it
 
+if (landed) tab = "data";
 setLook(read("look", "aurora")); draw(); setCost(0); enter(0); replay(); if (space() && mem("user")) warp();
 if (arrived) arrive(); else if (expired) { signIn("email"); $("authsay").textContent = problem({ code: "otp_expired" }); }
 else if (mem("user")) { if (mem("kinds") !== 2) mem("since", null); mem("kinds", 2); sync(); if (!mem("session")) toast("Please sign in again to sync"); } else signIn();
+if (landed) note({ linked: "Your bank is linked. Payments will appear here in a moment. If you use the app from your home screen, you can go back to it now.", empty: "Your bank approved it, but that account isn't on your Enable Banking list yet. Add it there, then link again." }[landed] || "Your bank wasn't linked. Nothing changed, so you can try again.");
 navigator.storage?.persist?.();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 }

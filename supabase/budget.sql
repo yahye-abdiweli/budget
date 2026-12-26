@@ -37,3 +37,20 @@ language sql security invoker set search_path = '' as $$
 $$;
 revoke all on function public.save_budget(jsonb) from public, anon;
 grant execute on function public.save_budget(jsonb) to authenticated;
+
+-- Optional: linked banks, used only by supabase/functions/bank. Nobody can read this table from the app.
+create table public.bank_links (
+  id       uuid primary key default gen_random_uuid(),
+  user_id  uuid not null references auth.users(id) on delete cascade,
+  bank     text not null check (bank in ('hsbc', 'barclays')),
+  state    uuid unique,
+  session  uuid,
+  accounts jsonb not null default '[]',
+  headers  jsonb not null default '[]',
+  until    timestamptz not null,
+  made     timestamptz not null default now()
+);
+create index bank_links_user on public.bank_links (user_id);
+alter table public.bank_links enable row level security;
+revoke all on public.bank_links from public, anon, authenticated;
+grant select, insert, update, delete on public.bank_links to service_role;
