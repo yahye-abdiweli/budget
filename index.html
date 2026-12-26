@@ -114,7 +114,8 @@ nav button { background: none; color: var(--mute); padding: 0 14px; min-height: 
 #auth { border: 0; padding: 0; width: 100%; height: 100%; max-width: none; max-height: none; background: var(--bg); color: var(--ink) } #auth[open] { display: grid; place-items: center } #auth::before { content: ""; position: fixed; inset: 0; background: var(--sky) }
 #auth form { position: relative; width: min(420px, calc(100% - 32px)); margin: 24px 0 } #auth label { display: grid; gap: 6px; font-size: 14px }
 /* deep space: a nebula and stars behind everything, and a black hole inside the dial */
-#sky canvas { position: absolute; inset: -4%; width: 108%; height: 108% } #nebula { animation: drift 80s ease-in-out infinite alternate } #stars { animation: drift 120s ease-in-out infinite alternate-reverse } #sparks { animation: drift 60s ease-in-out infinite alternate-reverse, glint 5s ease-in-out infinite alternate }
+#sky canvas { position: absolute; inset: -8%; width: 116%; height: 116%; transition: translate .9s cubic-bezier(.2, .8, .3, 1) } #comet { position: absolute; width: 150px; height: 2px; border-radius: 2px; opacity: 0; background: linear-gradient(90deg, transparent, #ffd9b8 70%, #fff); box-shadow: 0 0 10px #ffb27a66 }
+#fx { position: fixed; inset: 0; z-index: 3; width: 100%; height: 100%; pointer-events: none } #nebula { animation: drift 80s ease-in-out infinite alternate } #stars { animation: drift 120s ease-in-out infinite alternate-reverse } #sparks { animation: drift 60s ease-in-out infinite alternate-reverse, glint 5s ease-in-out infinite alternate }
 @keyframes drift { from { transform: translate(1.5%, -1%) } to { transform: translate(-2.5%, 2%) scale(1.06) } } @keyframes glint { from { opacity: .45 } }
 #hole { position: absolute; inset: -14%; width: 128%; height: 128%; pointer-events: none } #dial svg { position: relative; overflow: visible } #orbits { fill: none; stroke: var(--ink); stroke-opacity: .3; stroke-width: .8; stroke-dasharray: 1.5 4 }
 :root:not([data-look=cosmos]) :is(#sky canvas, #hole) { display: none } [data-look=cosmos] #dial { filter: none } [data-look=cosmos] .halo { stroke-width: 12px; stroke: #070a16; opacity: .7 }  [data-look=cosmos] .seg { stroke-width: 5px }
@@ -126,7 +127,7 @@ nav button { background: none; color: var(--mute); padding: 0 14px; min-height: 
 </style>
 </head>
 <body>
-<div id="sky"><canvas id="nebula" aria-hidden="true"></canvas><canvas id="stars" aria-hidden="true"></canvas><canvas id="sparks" aria-hidden="true"></canvas></div>
+<div id="sky"><canvas id="nebula" aria-hidden="true"></canvas><canvas id="stars" aria-hidden="true"></canvas><canvas id="sparks" aria-hidden="true"></canvas><i id="comet"></i></div>
 <div id="scroll">
   <header>
     <div class="row sp"><h1 id="title"></h1><div class="row"><button id="look" aria-label="Change the look"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.500 0 2-1 1.500-2.200-.6-1.500.3-2.800 2-2.800H18a3 3 0 0 0 3-3c0-5.500-4-10-9-10zM7.500 12h.01M9.500 7.800h.01M14.500 7.800h.01"/></svg></button><button id="more" aria-label="Data and backup"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v11m-4-4 4 4 4-4M4 16v4h16v-4"/></svg></button></div></div>
@@ -176,6 +177,7 @@ nav button { background: none; color: var(--mute); padding: 0 14px; min-height: 
 <nav id="nav" aria-label="Sections"></nav>
 <dialog id="looks" aria-labelledby="lookh"><h2 id="lookh">Choose a look</h2><div id="pick"></div><button class="go" id="lookok">Done</button></dialog>
 <dialog id="auth" aria-labelledby="authh"></dialog>
+<canvas id="fx" aria-hidden="true" hidden></canvas>
 <div id="toast" role="status" hidden></div>
 <script src="config.js"></script>
 
@@ -654,7 +656,7 @@ function draw() {
   const un = Object.keys(data.unsorted).length;
   $("nav").innerHTML = TABS.map(([k, n, p]) => `<button type="button" data-tab="${k}" aria-pressed="${k === tab}" aria-label="${n}${k === "spend" && un ? ", needs sorting" : ""}">${icon(p)}<span>${n}</span>${k === "spend" && un && tab !== k ? "<i style='width:8px;height:8px;border-radius:9px;background:var(--hot);margin:-14px 0 0 -10px'></i>" : ""}</button>`).join("");
   $("cats").innerHTML = Object.keys(limits).map(g => `<button type="button" data-cat="${g}" aria-pressed="${g === cat}" style="--c:${style[g][0]}"><span style="color:${style[g][0]}">${icon(style[g][1])}</span>${g}</button>`).join("");
-  deepSpace();
+  deepSpace(); depth();
   ({ now: drawNow, spend: drawSpend, bills: drawBills, debts: drawDebts, trends: drawTrends, data: drawData })[tab](data);
 }
 
@@ -672,7 +674,7 @@ $("lookok").onclick = () => $("looks").close(); $("looks").addEventListener("cli
 
 /* deep space. Two pictures, both drawn by the graphics chip: the nebula once, and the black hole about 30 times a
    second while you can see it. Without WebGL 2 the look keeps its plain colours and everything else works. */
-const nebula = { w: 0, h: 0 }, hole = { raf: 0, last: 0, turn: 0, orbit: .5, pace: 33, gl: null };
+const nebula = { w: 0, h: 0 }, hole = { raf: 0, last: 0, turn: 0, orbit: .5, pace: 33, gl: null, hit: -1e9 };
 const VERT = `#version 300 es
 in vec2 p; out vec2 at; void main() { at = p; gl_Position = vec4(p, 0., 1.); }`;
 function shader(c, frag, options) {
@@ -737,7 +739,7 @@ function lightPaths() {
   return out;
 }
 const HOLE = `#version 300 es
-precision highp float; precision highp sampler2D; in vec2 at; out vec4 o; uniform sampler2D paths, grain; uniform float t, left, hot;
+precision highp float; precision highp sampler2D; in vec2 at; out vec4 o; uniform sampler2D paths, grain; uniform float t, left, hot, pulse;
 float flow(float r, float phi, float age) { phi += age * 5.2 / (r * sqrt(r)); float u = phi / 6.28318;
   float a = textureLod(grain, vec2(u * 2., r * .31), 0.).r, b = textureLod(grain, vec2(u * 3. + .3, r * 1.13 + .2), 0.).g, c = textureLod(grain, vec2(u * 6. + .7, r * 2.9), 0.).b; return a * .5 + b * .32 + c * .22; }
 vec4 disc(vec2 p) {
@@ -758,6 +760,7 @@ void main() {
   // faint shells of gas further out
   float a = atan(p.y, p.x), wisp = textureLod(grain, vec2(a / 6.28318 * 2. + t * .006, b * .16), 0.).r * textureLod(grain, vec2(a / 6.28318 * 3. - t * .004, b * .5), 0.).g;
   c += vec3(.62, .07, .05) * wisp * 1.5 * smoothstep(3.2, 4.6, b) * (1. - smoothstep(4.9, 6.5, b)); c += vec3(.5, .10, .04) * .16 * exp(-pow((b - 3.6) / 1.5, 2.));
+  if (pulse > 0.) { float q = 2.4 + pulse * 5.; c += (vec3(1., .72, .42) * exp(-pow((b - q) / .22, 2.)) * 1.6 + one.rgb * exp(-pow((b - q) / .8, 2.)) * 3.) * (1. - pulse) * (1. - pulse); }
   c = 1. - exp(-c * power * 1.5); float glow = max(c.r, max(c.g, c.b));
   o = vec4(c, max(glow, shade)) * (1. - smoothstep(.84, .99, length(at)));
 }`;
@@ -786,7 +789,7 @@ function drawHole(t) {
   if (!calm.matches) { hole.turn += dt * (dial.play ? 3.2 : 1); hole.orbit += dt * (dial.play ? .9 : .07); }
   if (!hole.gl && !hole.lost && !hole.none) hole.none = !(hole.gl = lightHole());
   const c = $("hole"), px = Math.round(c.clientWidth * Math.min(devicePixelRatio || 1, hole.pace > 55 ? 1 : 2)), left = dial.blank ? 1 : Math.min(Math.max(dial.now / (BUDGET || 1), 0), 1);
-  if (hole.gl && px) { const { gl, u } = hole.gl; if (c.width !== px) { c.width = c.height = px; gl.viewport(0, 0, px, px); } gl.uniform1f(u("t"), hole.turn); gl.uniform1f(u("left"), left); gl.uniform1f(u("hot"), !dial.blank && dial.now < 0 ? .75 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+  if (hole.gl && px) { const { gl, u } = hole.gl; if (c.width !== px) { c.width = c.height = px; gl.viewport(0, 0, px, px); } gl.uniform1f(u("t"), hole.turn); gl.uniform1f(u("left"), left); const beat = (performance.now() - hole.hit) / 1400; gl.uniform1f(u("pulse"), beat > 0 && beat < 1 ? beat : 0); gl.uniform1f(u("hot"), !dial.blank && dial.now < 0 ? .75 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3); }
   hole.moons?.forEach((m, i) => {
     const a = hole.orbit + i / slots.length * 2 * Math.PI, X = 158 * Math.cos(a), Y = 100 * Math.sin(a), near = Math.sin(a), full = m.s.len ? Math.min((dial.arc[m.s.g] || 0) / m.s.len, 1) : 0;
     m.el.setAttribute("transform", `translate(${(170 + X * .985 + Y * .174).toFixed(1)} ${(170 - X * .174 + Y * .985).toFixed(1)}) scale(${(.86 + .16 * near).toFixed(3)})`); m.el.setAttribute("opacity", (.86 + .14 * near).toFixed(2)); m.left.setAttribute("stroke-dasharray", (full * 100).toFixed(1) + " 100");
@@ -797,6 +800,55 @@ function deepSpace() { if (!space()) return; drawNebula(); if (!hole.raf) hole.r
 { let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(deepSpace, 200); }); }
 document.addEventListener("visibilitychange", () => document.hidden || deepSpace());
 
+/* effects: one see-through sheet over the page that only runs while something is moving */
+const fx = { list: [], raf: 0 };
+function play(...items) {
+  if (calm.matches) return; const c = $("fx"), d = Math.min(devicePixelRatio || 1, 2); if (!fx.list.length) { c.hidden = false; c.width = innerWidth * d; c.height = innerHeight * d; }
+  const now = performance.now(); for (const i of items) { i.t0 = now + (i.wait || 0); fx.list.push(i); }
+  if (!fx.raf) fx.raf = requestAnimationFrame(tick);
+}
+function tick() {
+  const c = $("fx"), x = c.getContext("2d"), d = c.width / innerWidth, now = performance.now(); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, innerWidth, innerHeight);
+  fx.list = fx.list.filter(i => { const k = (now - i.t0) / i.ms; if (k < 0) return true; if (k >= 1) { i.end?.(); return false; } x.save(); i.draw(x, k); x.restore(); return true; });
+  fx.raf = fx.list.length ? requestAnimationFrame(tick) : 0; if (!fx.raf) c.hidden = true;
+}
+const middle = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 }; };
+const tint = g => getComputedStyle(document.documentElement).getPropertyValue("--" + g).trim() || "#fff";
+const ripple = (at, color, size, ms = 700, wait = 0) => ({ ms, wait, draw(x, k) { const e = 1 - (1 - k) ** 3; x.globalAlpha = (1 - k) ** 1.5; x.strokeStyle = color; x.lineWidth = 1 + 7 * (1 - k); x.beginPath(); x.arc(at.x, at.y, size * e, 0, 7); x.stroke(); } });
+function burst(at, colors, n, size, ms = 1100) {
+  const bits = Array.from({ length: n }, () => ({ a: Math.random() * 7, v: size * (.25 + Math.random() ** 2 * .75), r: .8 + Math.random() * 2.6, c: colors[Math.floor(Math.random() * colors.length)], turn: (Math.random() - .5) * 1.2 }));
+  return { ms, draw(x, k) { const e = 1 - (1 - k) ** 4; x.lineCap = "round"; for (const b of bits) { const a = b.a + b.turn * k, q = b.v * e, p = b.v * Math.max(0, e - .10 * (1 - k)); x.globalAlpha = (1 - k) ** 1.4; x.strokeStyle = b.c; x.lineWidth = b.r * (1 - k * .5); x.beginPath(); x.moveTo(at.x + p * Math.cos(a), at.y + p * Math.sin(a) + 26 * k * k); x.lineTo(at.x + q * Math.cos(a) + .1, at.y + q * Math.sin(a) + 26 * k * k); x.stroke(); } } };
+}
+const flash = (at, color, size, ms = 500) => ({ ms, draw(x, k) { const g = x.createRadialGradient(at.x, at.y, 0, at.x, at.y, size); g.addColorStop(0, "#fff"); g.addColorStop(.25, color); g.addColorStop(1, "transparent"); x.globalAlpha = (1 - k) ** 2; x.fillStyle = g; x.fillRect(at.x - size, at.y - size, size * 2, size * 2); } });
+// a spend spirals in from where you tapped and is swallowed by the dial
+function swallow(from, color, text) {
+  const to = middle($("dial")), dx = from.x - to.x, dy = from.y - to.y, far = Math.hypot(dx, dy), a0 = Math.atan2(dy, dx), spot = k => { const q = k * k * (3 - 2 * k), r = far * (1 - q) ** 1.15, a = a0 + 3.4 * q ** 1.6; return [to.x + r * Math.cos(a), to.y + r * Math.sin(a) * (1 - .25 * q)]; };
+  const dust = Array.from({ length: 44 }, () => ({ lag: Math.random() * .2, ox: (Math.random() - .5) * 26, oy: (Math.random() - .5) * 26, r: .6 + Math.random() * 1.9 }));
+  play({ ms: 1150, draw(x, k) {
+    x.fillStyle = color; for (const p of dust) { const q = Math.max(k - p.lag, 0), [X, Y] = spot(q), s = 1 - q; x.globalAlpha = .85 * s + .1; x.beginPath(); x.arc(X + p.ox * s, Y + p.oy * s, p.r, 0, 7); x.fill(); }
+    const [X, Y] = spot(k), s = 1 - .8 * k ** 3; x.globalAlpha = 1; x.translate(X, Y); x.scale(s, s); x.shadowColor = color; x.shadowBlur = 26; x.beginPath(); x.arc(0, 0, 27, 0, 7); x.fill(); x.shadowBlur = 0; x.fillStyle = "#0a0c14"; x.font = "700 13px " + getComputedStyle(document.body).fontFamily; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(text, 0, 1);
+  }, end() { hole.hit = performance.now(); play(ripple(to, color, to.r * 1.15, 900), ripple(to, "#ffffff", to.r * .9, 700, 90)); $("face").animate([{ transform: "scale(1)" }, { transform: "scale(1.06)" }, { transform: "scale(1)" }], { duration: 420, easing: "ease-out" }); } });
+}
+// stars rush past as the app opens
+function warp() {
+  const to = middle($("dial")), stars = Array.from({ length: 150 }, () => ({ a: Math.random() * 7, r: 30 + Math.random() * 900, w: .5 + Math.random() * 1.4, c: Math.random() < .3 ? "#ffc79c" : "#dfe8ff" }));
+  play({ ms: 1300, draw(x, k) { const run = (1 - (1 - k) ** 3) * 900, len = 200 * Math.sin(Math.PI * Math.min(k * 1.15, 1)); x.lineCap = "round"; for (const s of stars) { const r = (s.r + run) % 960, a = Math.min(r / 160, 1) * (1 - k); x.globalAlpha = a; x.strokeStyle = s.c; x.lineWidth = s.w * (.4 + r / 500); x.beginPath(); x.moveTo(to.x + r * Math.cos(s.a), to.y + r * Math.sin(s.a)); x.lineTo(to.x + (r + len * r / 600) * Math.cos(s.a), to.y + (r + len * r / 600) * Math.sin(s.a)); x.stroke(); } } });
+}
+// depth: the layers behind shift by different amounts with the tab, the scroll and the mouse
+const lean = { x: 0, y: 0 };
+function depth() {
+  if (!space() || calm.matches) return; const side = Math.max(TABS.findIndex(t => t[0] === tab), 0) - 2, down = Math.min($("scroll").scrollTop / 900, 1);
+  [["nebula", 9, 16], ["stars", 14, 26], ["sparks", 20, 38]].forEach(([id, x, y]) => $(id).style.translate = `${(-side * x * .6 - lean.x * x).toFixed(1)}px ${(-down * y - lean.y * x * .7).toFixed(1)}px`);
+}
+$("scroll").addEventListener("scroll", depth, { passive: true });
+addEventListener("pointermove", e => { if (e.pointerType !== "mouse") return; lean.x = e.clientX / innerWidth * 2 - 1; lean.y = e.clientY / innerHeight * 2 - 1; depth(); }, { passive: true });
+(function comet() {
+  setTimeout(() => {
+    if (space() && !document.hidden && !calm.matches) { const x = Math.random() * innerWidth * .7, y = Math.random() * innerHeight * .4, a = 18 + Math.random() * 28, go = `translate(${x}px, ${y}px) rotate(${a}deg) `; $("comet").animate([{ transform: go + "translateX(-120px) scaleX(.2)", opacity: 0 }, { opacity: 1, offset: .25 }, { transform: go + "translateX(420px) scaleX(1)", opacity: 0 }], { duration: 900 + Math.random() * 500, easing: "ease-in" }); }
+    comet();
+  }, 6000 + Math.random() * 12000);
+})();
+
 /* events */
 document.body.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return; const s = b.dataset;
@@ -806,14 +858,14 @@ document.body.addEventListener("click", e => {
   else if (s.cat) { cat = s.cat; document.querySelectorAll("[data-cat]").forEach(x => x.setAttribute("aria-pressed", x.dataset.cat === cat)); drawDial(); }
   else if (s.del) { const was = read("manual", []); write("manual", was.filter(x => String(x.id) !== s.del)); draw(); toast("Removed", undo("manual", was)); }
   else if (s.filter) { filter = filter === s.filter ? "" : s.filter; draw(); }
-  else if (s.bill) { write("ticks", { ...read("ticks", {}), [s.bill]: b.getAttribute("aria-pressed") !== "true" }); draw(); document.querySelector(`[data-bill="${CSS.escape(s.bill)}"] .tick`)?.classList.add("pop"); }
+  else if (s.bill) { write("ticks", { ...read("ticks", {}), [s.bill]: b.getAttribute("aria-pressed") !== "true" }); draw(); document.querySelector(`[data-bill="${CSS.escape(s.bill)}"] .tick`)?.classList.add("pop"); if (b.getAttribute("aria-pressed") !== "true") { const at = middle(document.querySelector(`[data-bill="${CSS.escape(s.bill)}"] .tick`)); play(burst(at, [tint("go"), "#fff"], 18, 60, 700)); } }
   else if (s.refund || s.norefund) { const was = read("refunds", {}); write("refunds", { ...was, [s.refund || s.norefund]: !!s.refund }); draw(); toast(s.refund ? "Counted as a refund" : "No longer a refund", undo("refunds", was)); }
   else if (s.debt) { openDebt = openDebt === s.debt ? "" : s.debt; draw(); }
   else if (s.full) { const d = debts().find(x => x.id === s.full); setPaid(d, (read("debts", {})[d.id] || 0) >= d.owed - .004 ? 0 : d.owed); }
   else if (s.month) { view = s.month; draw(); }
   else if (b.id === "moretx") { shown += 200; draw(); }
 });
-function setPaid(d, v) { const was = read("debts", {}); write("debts", { ...was, [d.id]: Math.min(Math.max(round(v), 0), d.owed) }); openDebt = ""; draw(); if (v >= d.owed - .004) document.querySelector(`[data-debt="${CSS.escape(d.id)}"] .tick`)?.classList.add("pop"); toast("Saved", undo("debts", was)); }
+function setPaid(d, v) { const was = read("debts", {}); write("debts", { ...was, [d.id]: Math.min(Math.max(round(v), 0), d.owed) }); openDebt = ""; draw(); if (v >= d.owed - .004) { const el = document.querySelector(`[data-debt="${CSS.escape(d.id)}"] .tick`); el?.classList.add("pop"); if (el) { const at = middle(el), big = 120 + Math.min(d.owed, 1000) * .3; play(flash(at, "#ffb35c", big * .7), ripple(at, "#ffd9a8", big), ripple(at, tint("go"), big * .7, 900, 120), burst(at, ["#fff", "#ffd08a", "#ff8a4c", tint("go")], 60 + Math.round(big * .3), big, 1500)); } } toast("Saved", undo("debts", was)); }
 document.body.addEventListener("submit", e => {
   e.preventDefault(); const id = e.target.dataset.pay;
   if (id) return setPaid(debts().find(d => d.id === id), Number($("pay-" + id).value) || 0);
@@ -824,7 +876,8 @@ document.body.addEventListener("submit", e => {
   }
   if (e.target.id !== "add" || !(cost() > 0)) return;
   const was = read("manual", []), entry = { id: Date.now(), date: today(), group: cat, cost: cost() };
-  view = thisMonth(); setCost(0); write("manual", was.concat(entry)); draw(); toast(`${money(entry.cost)} added to ${cat}`, () => write("manual", read("manual", []).filter(x => x.id !== entry.id)));
+  const from = middle($("save")), color = tint(cat); $("cost").blur();
+  view = thisMonth(); setCost(0); write("manual", was.concat(entry)); draw(); $("scroll").scrollTo({ top: 0, behavior: calm.matches ? "auto" : "smooth" }); setTimeout(() => tab === "now" && swallow(from, color, money(entry.cost)), 260); toast(`${money(entry.cost)} added to ${cat}`, () => write("manual", read("manual", []).filter(x => x.id !== entry.id)));
 });
 $("limits").addEventListener("input", () => $("limsum").textContent = pounds(round([...document.querySelectorAll("[data-lim]")].reduce((x, i) => x + (Number(i.value) || 0), 0))));
 document.body.addEventListener("change", e => {
@@ -1025,7 +1078,7 @@ function linkCode(text) { // the link as it is in the email, or as Outlook rewri
 }
 $("auth").addEventListener("close", () => { if (!mem("user")) signIn(); }); // Escape can't skip it
 
-setLook(read("look", "aurora")); draw(); setCost(0); enter(0); replay();
+setLook(read("look", "aurora")); draw(); setCost(0); enter(0); replay(); if (space() && mem("user")) warp();
 if (arrived) arrive(); else if (expired) { signIn("email"); $("authsay").textContent = problem({ code: "otp_expired" }); }
 else if (mem("user")) { sync(); if (!mem("session")) toast("Please sign in again to sync"); } else signIn();
 navigator.storage?.persist?.();
