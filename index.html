@@ -204,7 +204,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px;
         <div class="card" data-panel="caps" id="caps"></div><div class="card" data-panel="shops" id="shops"></div></div>
     </section>
     <section class="page" id="t-data">
-      <div class="col"><div class="card" id="banks"></div><div class="card"><h2>Import a file</h2><p class="sm mute">A Revolut or Chase statement (Excel or CSV, not PDF), or an Emma export. Payments you already have are skipped, so overlapping dates are fine.</p><label class="file go">Choose file<input type="file" id="file" accept=".xlsx,.csv"></label></div>
+      <div class="col"><div class="card"><h2>Import a file</h2><p class="sm mute">Payments from HSBC, Barclays, Revolut or Chase, as Excel or CSV, not PDF. Ones you already have are skipped, so overlapping dates are fine.</p><label class="file go">Choose file<input type="file" id="file" accept=".xlsx,.xls,.csv"></label></div>
       <div class="card"><p class="sm mute" id="synced" role="status"></p><div class="row wrap"><button id="syncnow">Sync now</button><button id="out">Sign out</button></div></div></div>
       <div class="col"><details class="card fold" id="limfold"><summary><h2>Monthly limits</h2><span class="amt" id="limsum"></span></summary><form class="in" id="limits"></form></details>
       <details class="card fold" id="rulefold"><summary><h2>Where payments go</h2><span class="amt" id="rulesum"></span></summary><div class="in list slim" id="rules"></div></details>
@@ -456,25 +456,43 @@ function statement(grid) {
     const heads = grid[i].map(plain), found = Object.fromEntries(Object.entries(COLUMNS).map(([k, names]) => [k, names.map(n => heads.indexOf(n)).find(x => x >= 0) ?? -1]));
     if (found.date >= 0 && (found.amount >= 0 || found.out >= 0 || found.in >= 0)) { at = i; col = found; }
   }
-  if (at < 0) { const first = (grid.find(r => r.filter(x => x !== "").length > 2) || []).filter(x => x !== "").slice(0, 10); throw new Error(`I don't know this file's layout yet. ${first.length ? "Its first row is: " + first.join(", ") + ". " : ""}Nothing changed.`); }
-  const heads = grid[at].map(plain).join("|"), kind = [...heads].reduce((x, c) => (x * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36), rows = [], seen = {}; let bad = 0, left = 0;
+  const bare = at < 0 && noHeads(grid); if (bare) col = bare;
+  if (at < 0 && !bare) { const first = (grid.find(r => r.filter(x => x !== "").length > 2) || []).filter(x => x !== "").slice(0, 10); throw new Error(`I don't know this file's layout yet. ${first.length ? "Its first row is: " + first.join(", ") + ". " : ""}Nothing changed.`); }
+  const heads = bare ? "none" : grid[at].map(plain).join("|"), kind = [...heads].reduce((x, c) => (x * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36), rows = [], seen = {}, flip = col.amount >= 0 && col.product < 0 && backwards(grid.slice(at + 1), col) ? -1 : 1; let bad = 0, left = 0;
   for (const r of grid.slice(at + 1)) {
     const get = k => col[k] < 0 ? "" : r[col[k]] ?? "", num = k => { const n = amount(get(k)); return isNaN(n) ? 0 : n; };
     if (r.every(x => x === "" || x == null)) continue;
-    const d = anyDate(get("date")), lone = amount(get("amount")), a = !isNaN(lone) ? round(-lone + Math.abs(num("fee"))) : round(Math.abs(num("out")) - Math.abs(num("in"))), type = plain(get("type")), who = String(get("who")).replace(/\s+/g, " ").trim();
+    const d = anyDate(get("date")), lone = amount(get("amount")), a = !isNaN(lone) ? round(-lone * flip + Math.abs(num("fee"))) : round(Math.abs(num("out")) - Math.abs(num("in"))), type = plain(get("type")), who = String(get("who")).replace(/\s+/g, " ").trim();
     if (!d || isNaN(lone) && !num("out") && !num("in")) { if (get("date") !== "") bad++; continue; }
     // not finished, not pounds, nothing moved, or a savings pot's own copy of a transfer
     if (/pending|revert|declin|fail|cancel/.test(plain(get("state"))) || get("currency") && !/^gbp$/i.test(String(get("currency")).trim()) || !a || get("product") && !/current/i.test(get("product")) && !/card/.test(type)) { left++; continue; }
     const base = `st|${kind}|${get("date")}|${a}|${who}`; seen[base] = (seen[base] || 0) + 1;
-    rows.push({ k: base + (seen[base] > 1 ? "#" + seen[base] : ""), d, a, w: who.slice(0, 160), own: /^(topup|top up|exchange|pocket|savings|internal)/.test(type) || /^(to|from) (pocket|savings|instant access|gbp|flexible cash)\b/i.test(who) || /^(apple pay |google pay )?top.?up\b/i.test(who) });
+    rows.push({ k: base + (seen[base] > 1 ? "#" + seen[base] : ""), d, a, w: tidyName(who).slice(0, 160), own: /^(topup|top up|exchange|pocket|savings|internal)/.test(type) || /^(to|from) (pocket|savings|instant access|gbp|flexible cash)\b/i.test(who) || /^(apple pay |google pay )?top.?up\b/i.test(who) });
   }
   if (!rows.length) throw new Error("No payments found in that file. Nothing changed.");
-  return { rows, bad, left };
+  return { rows, bad, left, turned: flip < 0 };
+}
+// a purchase's own date and the bank's codes would make every visit look like a different shop
+const tidyName = s => s.replace(/^\)+\s*/, "").replace(/\s+on \d\d? ?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b.*$/i, "").trim() || s;
+// HSBC's file has no column names, so the columns are told apart by what is in them
+function noHeads(grid) {
+  const rows = grid.filter(r => r.some(x => x !== "")).slice(0, 60), wide = Math.max(0, ...rows.map(r => r.length)), cells = i => rows.map(r => r[i] ?? "").filter(x => x !== ""), all = [...Array(wide).keys()];
+  const date = all.find(i => cells(i).length === rows.length && cells(i).every(x => typeof x === "string" && anyDate(x))); if (date === undefined) return null;
+  const nums = all.filter(i => i !== date && cells(i).length && cells(i).every(x => !isNaN(amount(x)))), size = i => cells(i).join("").replace(/[^a-z]/gi, "").length, who = all.filter(i => i !== date && !nums.includes(i)).sort((a, b) => size(b) - size(a))[0];
+  if (who === undefined || !nums.length) return null;
+  const none = Object.fromEntries(Object.keys(COLUMNS).map(k => [k, -1])), [a, b] = nums, one = r => (r[a] ?? "") !== "" !== ((r[b] ?? "") !== "");
+  return b !== undefined && cells(a).length < rows.length && rows.every(one) ? { ...none, date, who, out: a, in: b } : { ...none, date, who, amount: a };
+}
+// some card statements show spending as a plus. Payments already here settle it, and otherwise nearly everything being "money in" does
+function backwards(grid, col) {
+  const list = grid.map(r => ({ k: "st|", d: anyDate(r[col.date] ?? ""), a: round(-amount(r[col.amount] ?? "")), w: String(r[col.who] ?? "") })).filter(t => t.d && t.a), have = allTx().filter(isEmma), known = l => [...twins(l, have)].filter(([t, o]) => alike(t, o)).length;
+  const as = known(list), turned = known(list.map(t => ({ ...t, a: -t.a })));
+  return as !== turned ? turned > as : list.length > 4 && list.filter(t => t.a < 0).length > list.length * .7;
 }
 
 /* sorting payments that arrive without a category: by what you did with the same name before */
-const LATER = "Not sorted yet", isEmma = t => !/^(bk:|st\|)/.test(t.k);
-const NOISE = new Set("ltd limited plc uk gb gbr www com co payment to from the card london direct debit pos visa contactless on ref reference".split(" "));
+const LATER = "Not sorted yet", isEmma = t => !t.k.startsWith("st|");
+const NOISE = new Set("ltd limited plc uk gb gbr www com co payment to from the card london direct debit pos visa contactless on ref reference vis dd bp cr so atm tfr obp bcc ddr card payment".split(" "));
 const words = s => s.toLowerCase().replace(/[^a-z ]+/g, " ").split(" ").filter(x => x.length > 1 && !NOISE.has(x));
 const namesOf = t => (t.w || "").split(" · ").map(words).filter(x => x.join("").length > 2);
 function habits() {
@@ -498,17 +516,17 @@ const alike = (a, b) => namesOf(a).some(x => namesOf(b).some(y => x[0] === y[0])
 function twins(fresh, have) {
   const by = {}, used = new Set(), out = new Map(); for (const t of have) (by[t.a.toFixed(2)] ||= []).push(t);
   const pairs = []; for (const t of fresh) for (const o of by[t.a.toFixed(2)] || []) {
-    const far = Math.abs(gap(t.d, o.d)), name = alike(t, o), limit = isEmma(t) || isEmma(o) ? name ? 4 : 1 : name ? 1 : -1; // days apart; two banks need the same name too
+    const far = Math.abs(gap(t.d, o.d)), name = alike(t, o), limit = name ? 4 : 1; // days apart
     if (far <= limit) pairs.push([far + (name ? 0 : 5), t, o]);
   }
   for (const [, t, o] of pairs.sort((a, b) => a[0] - b[0])) if (!out.has(t) && !used.has(o)) { out.set(t, o); used.add(o); }
   return out;
 }
 const byDay = (a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0;
-// adds payments from a bank link or a statement, and never touches the ones already here
+// adds payments from a bank statement, and never touches the ones already here
 function join(rows) {
-  const tx = { ...read("tx", {}) }, old = read("months", {}), all = allTx(), have = new Set(all.map(t => t.k)), link = rows[0]?.k.startsWith("bk:"), mine = t => t.k.startsWith(link ? "bk:" : "st|");
-  const fresh = rows.filter(t => !have.has(t.k) && !(old[t.d.slice(0, 7)] && !tx[t.d.slice(0, 7)])), same = twins(fresh, all.filter(t => !mine(t))), guess = habits();
+  const tx = { ...read("tx", {}) }, old = read("months", {}), all = allTx(), have = new Set(all.map(t => t.k));
+  const fresh = rows.filter(t => !have.has(t.k) && !(old[t.d.slice(0, 7)] && !tx[t.d.slice(0, 7)])), same = twins(fresh, all.filter(isEmma)), guess = habits();
   const added = fresh.filter(t => !same.has(t)).map(({ own, ...t }) => { const g = guess(t); return { ...t, c: own ? "Transfer" : g ? g[0] : t.a < 0 ? "Income" : LATER, w: g && !own && shopOf(t) !== g[1].toLowerCase() ? g[1] + " · " + t.w : t.w }; });
   if (added.length) {
     for (const t of added) tx[t.d.slice(0, 7)] = (tx[t.d.slice(0, 7)] || []).concat(t); for (const m of new Set(added.map(t => t.d.slice(0, 7)))) tx[m].sort(byDay);
@@ -523,14 +541,14 @@ function join(rows) {
   }
   return { added, same: same.size, known: rows.length - fresh.length };
 }
-function joinFile({ rows, bad, left }) {
+function joinFile({ rows, bad, left, turned }) {
   const res = join(rows); if (!res) return; const { added, same, known } = res, dates = rows.map(t => t.d).sort(), todo = added.filter(t => t.c === LATER).length;
-  note([added.length ? `Added ${plural(added.length, "payment")}, ${nice(dates[0])} to ${nice(dates.at(-1))}.` : "Nothing new in that file.", same + known ? `${plural(same + known, "payment")} skipped because you already have ${same + known === 1 ? "it" : "them"}.` : "", left ? `${plural(left, "row")} left out: unfinished, not in pounds, or a savings pot's own copy.` : "", bad ? `${plural(bad, "row")} couldn't be read.` : "", todo ? `${plural(todo, "payment")} need${todo === 1 ? "s" : ""} a category.` : ""].filter(Boolean).join(" "));
+  note([added.length ? `Added ${plural(added.length, "payment")}, ${nice(dates[0])} to ${nice(dates.at(-1))}.` : "Nothing new in that file.", same + known ? `${plural(same + known, "payment")} skipped because you already have ${same + known === 1 ? "it" : "them"}.` : "", left ? `${plural(left, "row")} left out: unfinished, not in pounds, or a savings pot's own copy.` : "", bad ? `${plural(bad, "row")} couldn't be read.` : "", turned ? "This file shows spending as a plus, so I read it that way. Check one payment looks right." : "", todo ? `${plural(todo, "payment")} need${todo === 1 ? "s" : ""} a category.` : ""].filter(Boolean).join(" "));
   if (added.length && !added.some(t => t.d.startsWith(view))) view = added.map(t => t.d).sort().at(-1).slice(0, 7);
   const was = tab; if (added.length) tab = todo ? "spend" : "now"; draw(); if (tab !== was) { enter(0); if (tab === "now") replay(); }
 }
-function store({ rows, bad, left }, force) {
-  if (!isEmma(rows[0])) return joinFile({ rows, bad, left });
+function store({ rows, bad, left, turned }, force) {
+  if (!isEmma(rows[0])) return joinFile({ rows, bad, left, turned });
   const tx = { ...read("tx", {}) }, old = read("months", {}), before = new Set(allTx().map(t => t.k)), fresh = new Set(rows.map(t => t.k));
   const dates = rows.map(t => t.d).sort(), from = dates[0], to = dates.at(-1), held = [], added = [], doubled = twins(allTx().filter(t => !isEmma(t)), rows);
   for (const m of new Set([...Object.keys(tx), ...dates.map(d => d.slice(0, 7))])) {
@@ -1016,42 +1034,8 @@ function drawLine(data) {
   $("linekey").textContent = "Thin line: spending evenly to the end of the month. Bills aren't in this chart.";
 }
 
-/* linked banks: HSBC and Barclays send payments through the "bank" function, which holds the key. Read only. */
-const BANKS = { hsbc: "HSBC", barclays: "Barclays" }, bankNote = {}, THREE_HOURS = 108e5; let banks = mem("banks"), banking = false, asked = 0;
-const callBank = async body => api("/functions/v1/bank", { body, token: await token(), wait: 90000 });
-function drawBanks() {
-  const links = banks?.links || [], soon = l => gap(today(), l.until.slice(0, 10)) <= 14, at = mem("bankAt");
-  $("banks").innerHTML = `<div class="row sp"><h2>Automatic payments</h2>${links.length ? `<button type="button" id="banknow" ${banking ? "disabled" : ""}>${banking ? "Checking" : "Check now"}</button>` : ""}</div>` + (!banks ? `<p class="sm mute">Checking your banks.</p>` : !banks.ready ? `<p class="sm mute">HSBC and Barclays can send payments here by themselves once your bank link key is added. Revolut and Chase come in through the file below.</p>` :
-    `<p class="sm mute">${links.length ? `New payments arrive when you open the app.${at ? ` Last checked ${new Date(at).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" })}.` : ""}` : "You approve this in your bank's own app. It can only read, never move money."}</p>` + Object.entries(BANKS).map(([id, name]) => { const l = links.find(x => x.bank === id), say = l && (bankNote[id] || `Linked until ${nice(l.until.slice(0, 10), { day: "numeric", month: "long" })}`); return `<div class="row sp wrap"><span><b>${name}</b>${l ? `<br><span class="sm ${bankNote[id] || soon(l) ? "hot" : "mute"}">${say}</span>` : ""}</span><span class="row" style="flex:none">${!l || soon(l) || bankNote[id] ? `<button type="button" data-link="${id}">${l ? "Link again" : "Link"}</button>` : ""}${l ? `<button type="button" data-unlink="${id}">Remove</button>` : ""}</span></div>`; }).join(""));
-}
-// asks the banks for new payments: when the app opens, at most every three hours, or when you press the button
-async function checkBanks(now) {
-  if (banking || !mem("session") || !mem("since") || !now && Date.now() - asked < THREE_HOURS) return; banking = true; asked = Date.now(); if (tab === "data") drawBanks();
-  const who = mem("user"); try {
-    const was = banks, next = await callBank({ do: "list" }); if (mem("user") !== who) return; banks = next; mem("banks", next); const isNew = next.links.some(l => !was?.links.some(x => x.bank === l.bank && x.until === l.until) || !mem("bankAt"));
-    if (next.links.length && (now || isNew || Date.now() - (mem("bankAt") || 0) > THREE_HOURS)) {
-      // a new link goes back to where your other payments stop, with a week's overlap
-      const last = f => allTx().filter(f).reduce((x, t) => t.d > x ? t.d : x, ""), emma = last(isEmma), got = last(t => t.k.startsWith("bk:"));
-      const from = !isNew && got ? plusDays(got, -10) : emma ? plusDays(emma, -7) : shift(thisMonth(), -1) + "-01", { rows, problems } = await callBank({ do: "fetch", from });
-      if (mem("user") !== who) return;
-      for (const id in BANKS) delete bankNote[id]; for (const p of problems) bankNote[p.bank] = /SESSION|ACCESS|PSU_ACTION/.test(p.code) ? "The bank wants you to approve again" : "Didn't answer. I'll try again later";
-      if (!problems.length) mem("bankAt", Date.now()); const res = rows.length ? join(rows) : { added: [] }, n = res?.added.length;
-      if (n) refresh(); if (n || now) toast(n ? `${plural(n, "new payment")} from your bank` : problems.length ? "Your bank didn't answer" : "Nothing new");
-    }
-  } catch (e) { asked = Date.now() - THREE_HOURS + 6e5; if (now) toast(e?.status === 401 ? "Please sign in again" : "Couldn't reach your bank"); }
-  finally { banking = false; if (tab === "data") drawBanks(); }
-}
-async function linkBank(id) {
-  toast("Opening your bank");
-  try { const { url } = await callBank({ do: "start", bank: id }), u = new URL(url); if (u.protocol !== "https:" || !/(^|\.)enablebanking\.com$/.test(u.hostname)) throw 0; location.href = url; }
-  catch (e) { toast(e?.code === "no_bank" ? `${BANKS[id]} isn't available right now` : "Couldn't open your bank. Try again."); }
-}
-async function unlinkBank(id) { try { await callBank({ do: "remove", bank: id }); banks = await callBank({ do: "list" }); mem("banks", banks); delete bankNote[id]; drawBanks(); toast(`${BANKS[id]} unlinked. Your payments stay.`); } catch { toast("Couldn't unlink it. Try again."); } }
-const landed = new URLSearchParams(location.search).get("bank"); // back from the bank
-if (landed) { history.replaceState(null, "", location.pathname + location.hash); if (landed === "linked") mem("bankAt", null); }
-
 function drawData() {
-  sayState(); drawBanks();
+  sayState();
   const cap = limitsFor(thisMonth());
   $("limsum").textContent = pounds(total(cap)); $("limits").innerHTML = `<p class="sm mute">Changes start this month. Earlier months keep the limit they had.</p><div class="two">` + Object.keys(cap).map(g => `<label class="sm">${g}<input id="lim-${g}" data-lim="${g}" type="number" min="0" step="0.01" inputmode="decimal" value="${cap[g]}" required></label>`).join("") + `</div><button class="go">Save limits</button>`;
   const rules = read("rules", {}), mine = Object.keys(rules).filter(k => /^(shop|pay):/.test(k)), names = {};
@@ -1386,9 +1370,6 @@ document.body.addEventListener("click", e => {
   else if (s.seg) { seg = s.seg; drawTrends(monthData(view)); enter(0); document.querySelector(`[data-seg="${seg}"]`)?.focus({ preventScroll: true }); }
   else if (s.month) { view = s.month; draw(); }
   else if (s.nosub || b.id === "allsubs") { const was = read("subs", {}); write("subs", s.nosub ? { ...was, [s.nosub]: false } : {}); draw(); toast(s.nosub ? "Removed from this list" : "Showing everything", undo("subs", was)); }
-  else if (s.link) linkBank(s.link);
-  else if (s.unlink) unlinkBank(s.unlink);
-  else if (b.id === "banknow") checkBanks(true);
   else if (s.tx) { openTx = openTx === s.tx ? "" : s.tx; moveAll = true; draw(); }
   else if (s.scope) { moveAll = s.scope === "all"; draw(); }
   else if (s.move) move(allTx().find(t => t.k === openTx), s.move);
@@ -1554,7 +1535,7 @@ async function exchange() {
 async function sync() {
   if (!mem("user") || !mem("session")) return sayState();
   if (syncing) { again = true; return; } syncing = true;
-  try { navigator.locks ? await navigator.locks.request("budget", exchange) : await exchange(); trouble = ""; if (mem("user")) mem("synced", Date.now()); checkBanks(); }
+  try { navigator.locks ? await navigator.locks.request("budget", exchange) : await exchange(); trouble = ""; if (mem("user")) mem("synced", Date.now()); }
   catch (e) { trouble = e?.name === "QuotaExceededError" ? "This device is full, so it can't save." : e?.status && e.status < 500 ? (mem("session") ? "Sync was refused. Your changes are safe on this device." : "Please sign in again to sync.") : navigator.onLine ? "Can't reach sync. It will keep trying." : "You're offline. It will sync when you're back."; }
   syncing = false; sayState(); if (again) { again = false; sync(); }
 }
@@ -1569,7 +1550,7 @@ $("out").onclick = () => {
   const s = mem("session"); if (s) api("/auth/v1/logout?scope=local", { method: "POST", token: s.token }).catch(() => {});
   wipe(); location.reload();
 };
-const wipe = () => { for (const k of Object.keys(localStorage)) if (k.startsWith("budget:")) localStorage.removeItem(k); clean(); banks = null; asked = 0; };
+const wipe = () => { for (const k of Object.keys(localStorage)) if (k.startsWith("budget:")) localStorage.removeItem(k); clean(); };
 addEventListener("online", sync); setInterval(() => document.hidden || sync(), 45000);
 document.addEventListener("visibilitychange", () => document.hidden || sync());
 addEventListener("storage", e => { // another tab changed something
@@ -1626,11 +1607,9 @@ function linkCode(text) { // the link as it is in the email, or as Outlook rewri
 }
 $("auth").addEventListener("close", () => { if (!mem("user")) signIn(); }); // Escape can't skip it
 
-if (landed) tab = "data";
 setLook(read("look", "aurora")); draw(); setCost(0); enter(0); replay(); if (space() && mem("user")) warp();
 if (arrived) arrive(); else if (expired) { signIn("email"); $("authsay").textContent = problem({ code: "otp_expired" }); }
 else if (mem("user")) { if (mem("kinds") !== 2) mem("since", null); mem("kinds", 2); sync(); if (!mem("session")) toast("Please sign in again to sync"); } else signIn();
-if (landed) note({ linked: "Your bank is linked. Payments will appear here in a moment. If you use the app from your home screen, you can go back to it now.", empty: "Your bank approved it, but that account isn't on your Enable Banking list yet. Add it there, then link again." }[landed] || "Your bank wasn't linked. Nothing changed, so you can try again.");
 navigator.storage?.persist?.();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 }

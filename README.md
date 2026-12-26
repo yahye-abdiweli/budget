@@ -16,15 +16,9 @@ Nothing personal is in this repository, and nothing personal should ever be comm
 
 There is no sign-up in the app. It uses sign-ins that already exist in the project.
 
-## Linking a bank (optional)
+## Importing payments
 
-`supabase/functions/bank` reads payments from HSBC and Barclays through [Enable Banking](https://enablebanking.com/docs/api/linked-accounts/), which is free for your own accounts. It is read only.
-
-1. Deploy the function with JWT checking off, because the bank sends you back to it. It checks sign-ins itself.
-2. Register a production application at Enable Banking with the function's address as the redirect URL, and link your own accounts to it.
-3. Save its application ID and private key as the project secrets `BANK_APP_ID` and `BANK_KEY`. Never put either in this repository.
-
-Payments from other banks come in as statement files. Payments already imported from somewhere else are matched by amount, date and name, and skipped.
+"Import a file" reads Excel and CSV exports from HSBC, Barclays, Revolut, Chase and Emma. Columns are found by meaning, so most bank exports work. Payments already here from Emma are matched by amount, date and name, and skipped.
 
 ## Good to know
 
